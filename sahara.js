@@ -127,7 +127,7 @@ const rockGeo=makeRock(77,9,1,.55),rockGeo2=makeRock(5,7,.6,.5),rockGeo3=makeRoc
 // Round 6: weathered outcrops. Rocks come in clusters of one big slab with smaller blocks fallen downwind, flattened, bedded, half buried.
 for(let k=0;k<16;k++){const a=range(0,6.28),r0=range(20,145),cx=Math.sin(a)*r0,cz=Math.cos(a)*r0,n=3+Math.floor(range(0,5)),big=range(.45,1.1),yaw0=range(0,3.14);
 for(let j=0;j<n;j++){const sc=j===0?big:big*range(.18,.5),off=j===0?0:range(1.2,3.6)*big,ang=yaw0+range(-.6,.6),x=cx+Math.cos(ang)*off,z=cz+Math.sin(ang)*off;
-stamp(['rock','rock2','rock3'][(j+k)%3],[rockGeo,rockGeo2,rockGeo3][(j+k)%3],(j+k)%3?'#9a7753':'#7d5d41',v(x,dune(x,z)-sc*.30,z),v(sc*range(1.3,2.0),sc*range(.45,.8),sc*range(.9,1.4)),new T.Quaternion().setFromEuler(new T.Euler(range(-.12,.12),yaw0+range(-.3,.3),range(-.14,.14))));}}
+{let _mn=1e9;for(let _a=0;_a<8;_a++){_mn=Math.min(_mn,dune(x+Math.cos(_a*.785)*10,z+Math.sin(_a*.785)*10));}if(dune(x,z)-_mn>1.4)continue;}stamp(['rock','rock2','rock3'][(j+k)%3],[rockGeo,rockGeo2,rockGeo3][(j+k)%3],(j+k)%3?'#9a7753':'#7d5d41',v(x,dune(x,z)-sc*.30,z),v(sc*range(1.3,2.0),sc*range(.45,.8),sc*range(.9,1.4)),new T.Quaternion().setFromEuler(new T.Euler(range(-.12,.12),yaw0+range(-.3,.3),range(-.14,.14))));}}
 for(let i=0;i<90;i++){const a=range(0,6.28),r=range(24,150),x=Math.sin(a)*r,z=Math.cos(a)*r,s=range(.35,.8);for(let k=0;k<3;k++){stamp('shrub',shrubGeo,k?'#7d6b3f':'#6b5c33',v(x+range(-.4,.4),dune(x,z)+.3*s,z+range(-.4,.4)),v(s,s*range(.8,1.3),s),new T.Quaternion().setFromEuler(new T.Euler(range(-.3,.3),range(0,6),range(-.3,.3))));}}
 // The oasis: a pool, a ring of true date palms, tall grass.
 const oasisC=v(58,0,42);oasisC.y=dune(oasisC.x,oasisC.z);
@@ -354,7 +354,7 @@ scene.add(pool);
 }
   /* Stones: clustered, angular, three-colour palette, kept off the dune faces. */
   {
-    const rockGeo4=makeRock(53,7,0.55,1.0,1);
+    const rockGeo4=makeRock(53,7,0.55,1.0,1),rockGeo5=makeRock(97,4,0.5,1.0,1);
     const slope=(x,z)=>{const e=1.3;const gx=(dune(x+e,z)-dune(x-e,z))/(2*e),gz=(dune(x,z+e)-dune(x,z-e))/(2*e);return Math.hypot(gx,gz);};
     const ok=(x,z)=>slope(x,z)<0.17&&dune(x,z)<oasisC.y+1.4;
     const K=["rockLime","rockGrey","rockIron"],C=["#c9b899","#9d9d95","#6a4a30"];
@@ -374,13 +374,13 @@ scene.add(pool);
       }
     }
     /* desktop's near slab, and the phone's own stone, placed for the phone camera */
-    stamp("rockIron",rockGeo4,"#6a4a30",v(44.6,dune(44.6,33.4)-0.38,33.4),v(2.05,1.05,1.6),
+    stamp("rockIron",rockGeo5,"#6a4a30",v(44.6,dune(44.6,33.4)-0.38,33.4),v(2.05,1.05,1.6),
       new T.Quaternion().setFromEuler(new T.Euler(0.09,0.72,-0.07)));
     stamp("rockLime",rockGeo4,"#c9b899",v(46.4,dune(46.4,35.4)-0.2,35.4),v(0.78,0.44,0.62),
       new T.Quaternion().setFromEuler(new T.Euler(0.22,1.9,0.12)));
-    stamp("rockGrey",rockGeo4,"#9d9d95",v(48.6,dune(48.6,39.6)-0.32,39.6),v(1.5,0.86,1.2),
+    stamp("rockGrey",rockGeo5,"#9d9d95",v(49.0,dune(49.0,40.4)-0.5,40.4),v(2.2,1.25,1.85),
       new T.Quaternion().setFromEuler(new T.Euler(0.12,0.42,-0.05)));
-    stamp("rockLime",rockGeo4,"#c9b899",v(49.8,dune(49.8,41.0)-0.12,41.0),v(0.42,0.24,0.36),
+    stamp("rockLime",rockGeo4,"#c9b899",v(47.6,dune(47.6,42.2)-0.14,42.2),v(0.5,0.28,0.42),
       new T.Quaternion().setFromEuler(new T.Euler(0.3,2.3,0.1)));
   }
   seed=_s0;
