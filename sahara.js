@@ -127,8 +127,9 @@ const rockGeo=makeRock(77,9,1,.55),rockGeo2=makeRock(5,7,.6,.5),rockGeo3=makeRoc
 // Round 6: weathered outcrops. Rocks come in clusters of one big slab with smaller blocks fallen downwind, flattened, bedded, half buried.
 for(let k=0;k<16;k++){const a=range(0,6.28),r0=range(20,145),cx=Math.sin(a)*r0,cz=Math.cos(a)*r0,n=3+Math.floor(range(0,5)),big=range(.45,1.1),yaw0=range(0,3.14);
 for(let j=0;j<n;j++){const sc=j===0?big:big*range(.18,.5),off=j===0?0:range(1.2,3.6)*big,ang=yaw0+range(-.6,.6),x=cx+Math.cos(ang)*off,z=cz+Math.sin(ang)*off;
+if(Math.hypot(x-58,z-42)<12.5)continue;/* never drop an outcrop into the pool (oasis at 58,42, rim 10.4) */
 {let _mn=1e9;for(let _a=0;_a<8;_a++){_mn=Math.min(_mn,dune(x+Math.cos(_a*.785)*10,z+Math.sin(_a*.785)*10));}if(dune(x,z)-_mn>1.4)continue;}stamp(['rock','rock2','rock3'][(j+k)%3],[rockGeo,rockGeo2,rockGeo3][(j+k)%3],(j+k)%3?'#9a7753':'#7d5d41',v(x,dune(x,z)-sc*.30,z),v(sc*range(1.3,2.0),sc*range(.45,.8),sc*range(.9,1.4)),new T.Quaternion().setFromEuler(new T.Euler(range(-.12,.12),yaw0+range(-.3,.3),range(-.14,.14))));}}
-for(let i=0;i<90;i++){const a=range(0,6.28),r=range(24,150),x=Math.sin(a)*r,z=Math.cos(a)*r,s=range(.35,.8);for(let k=0;k<3;k++){stamp('shrub',shrubGeo,k?'#7d6b3f':'#6b5c33',v(x+range(-.4,.4),dune(x,z)+.3*s,z+range(-.4,.4)),v(s,s*range(.8,1.3),s),new T.Quaternion().setFromEuler(new T.Euler(range(-.3,.3),range(0,6),range(-.3,.3))));}}
+for(let i=0;i<90;i++){const a=range(0,6.28),r=range(24,150),x=Math.sin(a)*r,z=Math.cos(a)*r,s=range(.35,.8);if(Math.hypot(x-58,z-42)<11.5)continue;for(let k=0;k<3;k++){stamp('shrub',shrubGeo,k?'#7d6b3f':'#6b5c33',v(x+range(-.4,.4),dune(x,z)+.3*s,z+range(-.4,.4)),v(s,s*range(.8,1.3),s),new T.Quaternion().setFromEuler(new T.Euler(range(-.3,.3),range(0,6),range(-.3,.3))));}}
 // The oasis: a pool, a ring of true date palms, tall grass.
 const oasisC=v(58,0,42);oasisC.y=dune(oasisC.x,oasisC.z);
 /* ---- pool: organic shoreline, wet rim, depth gradient, ripple-following light ---- */
@@ -169,57 +170,64 @@ const _TMAX=_TBL.reduce((m,v2)=>Math.max(m,v2),0);
 const _PSEG=Math.min(480,Math.max(192,Math.ceil(6.28319*_TMAX*1.05/0.22)));
 const _PRS=(()=>{const A2=[];for(let k=0;k<_PSEG;k++){const u=k/_PSEG*_NT,i0=Math.floor(u),f=u-i0;A2.push((_TBL[i0%_NT]*(1-f)+_TBL[(i0+1)%_NT]*f)*1.05);}return A2;})();
 const pool=new T.Mesh(poolDisc(16,_PSEG,_PRS),new T.ShaderMaterial({
-  side:T.DoubleSide,
+  side:T.DoubleSide,transparent:true,
   uniforms:{time:{value:0},night:{value:0},ctr:{value:oasisC.clone()},uSun:skyU.sunDir,uSky:skyU.hor,uTop:skyU.top},
   vertexShader:'varying vec3 w;varying float vR;varying float vD;attribute float aR;attribute float aD;void main(){vR=aR;vD=aD;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec3 w;varying float vR;varying float vD;
     uniform float time,night;uniform vec3 uSun,uSky,uTop,ctr;
-    float h(vec2 p){return sin(dot(p,vec2(0.9272,0.3746))*1.7)+0.52*sin(dot(p,vec2(-0.6157,0.7880))*2.9+1.3)+0.26*sin(dot(p,vec2(0.4384,-0.8988))*5.1+4.1);}
+    float h(vec2 p){return sin(dot(p,vec2(0.9272,0.3746))*1.7)+0.50*sin(dot(p,vec2(-0.7071,0.7071))*2.6+1.3)+0.25*sin(dot(p,vec2(0.6428,-0.7660))*4.7+4.1);}
     void main(){
       vec2 p=w.xz;float t=time;
       float dist=length(cameraPosition-w);
-      float sc=mix(1.15,0.34,smoothstep(15.0,46.0,dist));
-      vec2 q=p*sc;
+      vec2 q=p*1.25;
       q+=0.55*vec2(sin(q.y*0.63+t*0.15),cos(q.x*0.57-t*0.18));
       float e=0.09;
       float n0=h(q+t*0.05);
       float nx=h(q+vec2(e,0.0)+t*0.05)-n0;
       float nz=h(q+vec2(0.0,e)+t*0.05)-n0;
       float _edge=1.0-smoothstep(0.88,1.0,vR);
-      vec3 N=normalize(vec3(-nx*0.72*_edge,1.0,-nz*0.72*_edge));
+      float amp=0.72*_edge*mix(1.0,0.40,smoothstep(15.0,46.0,dist));
+      vec3 N=normalize(vec3(-nx*amp,1.0,-nz*amp));
       vec3 V=normalize(cameraPosition-w);
       float fres=pow(1.0-max(dot(N,V),0.0),5.0);
       float flatF=pow(1.0-max(V.y,0.0),4.0);
       vec3 Rv=reflect(-V,N);float up=clamp(Rv.y,0.0,1.0);
       vec3 skyC=mix(uSky,uTop,pow(up,0.55));
-      vec3 shallow=vec3(.29,.51,.45),deep=vec3(.045,.135,.155);
-      vec3 body=mix(shallow,deep,pow(clamp(vD,0.0,1.0),0.7));
+      vec3 shallow=vec3(.33,.56,.48),deep=vec3(.032,.110,.135);
+      vec3 body=mix(shallow,deep,pow(clamp(vD,0.0,1.0),0.42));
       float far=smoothstep(0.20,1.0,vR);
       float big=0.5+0.5*sin(dot(p,vec2(0.313,0.221))*0.85+t*0.06);
-      vec3 col=mix(body,skyC*1.02,clamp(flatF*0.85+0.28*far+0.07*big*far,0.0,0.84));
+      float graze=pow(1.0-max(V.y,0.0),2.2);
+      vec2 vdir=normalize(cameraPosition.xz-ctr.xz);
+      float side=dot(normalize(p-ctr.xz+vec2(1e-4)),vdir);
+      float farK=smoothstep(0.30,-0.85,side);
+      float refl=clamp(0.08+0.30*farK+0.20*graze+0.03*big*far,0.0,0.42);
+      vec3 col=mix(body,skyC*1.05,refl);
       vec3 Hv=normalize(normalize(uSun)+V);
       float spec=pow(max(dot(N,Hv),0.0),180.0);
       float glint=pow(max(dot(N,Hv),0.0),26.0)*0.30;
       col+=vec3(1.0,.97,.88)*(spec*2.2+glint*0.8);
       vec3 nit=mix(vec3(.015,.045,.105),vec3(.16,.24,.40),fres*0.6+0.22);
       nit+=vec3(.65,.78,1.0)*spec*0.6;
-      gl_FragColor=vec4(mix(col,nit,night),1.0);
+      float alpha=mix(0.18,1.0,smoothstep(0.0,0.16,vD));
+      alpha=mix(alpha,1.0,night);
+      gl_FragColor=vec4(mix(col,nit,night),alpha);
     }`
 }));
 pool.position.set(oasisC.x,waterY,oasisC.z);
 scene.add(pool);
 /* ---- wet shore: a damp band on the sand itself, following the waterline ---- */
 {
-  const SEG=_PSEG,P2=[],A2=[],I2=[],OFF=[0.0,0.34,0.95],AL=[0.80,0.46,0.0];
+  const SEG=_PSEG,P2=[],A2=[],I2=[],OFF=[0.0,0.34,0.95,2.90],AL=[0.86,0.52,0.24,0.0];
   for(let k=0;k<=SEG;k++){
     const kk=k%SEG,a=kk/SEG*Math.PI*2,R=_PRS[kk];
-    for(let j=0;j<3;j++){
+    for(let j=0;j<4;j++){
       const r=R+OFF[j],x=oasisC.x+Math.cos(a)*r,z=oasisC.z+Math.sin(a)*r;
-      P2.push(x,dune(x,z)+0.035+0.012*j,z);A2.push(AL[j]);
+      P2.push(x,meshHeight(x,z)+0.055+0.012*j,z);A2.push(AL[j]);
     }
   }
-  for(let k=0;k<SEG;k++){const b=k*3,b2=((k+1)%SEG)*3;
-    for(let j=0;j<2;j++)I2.push(b+j,b2+j,b2+j+1,b+j,b2+j+1,b+j+1);}
+  for(let k=0;k<SEG;k++){const b=k*4,b2=((k+1)%SEG)*4;
+    for(let j=0;j<3;j++)I2.push(b+j,b2+j,b2+j+1,b+j,b2+j+1,b+j+1);}
   const g2=new T.BufferGeometry();
   g2.setAttribute('position',new T.Float32BufferAttribute(P2,3));
   g2.setAttribute('aA',new T.Float32BufferAttribute(A2,1));
