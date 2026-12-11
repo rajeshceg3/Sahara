@@ -2,7 +2,6 @@ import * as T from './three.module.min.js';
 import { createSoundscape } from './soundscape/soundscape-engine.js';
 import soundProgram from './soundscape/soundscape-program.js';
 const $=s=>document.querySelector(s), canvas=$('#desert');
-const _dq=new URLSearchParams(location.search),dbgT=_dq.has('t')?parseFloat(_dq.get('t')):null;
 // Layered haze: far air pools in the hollows and thins over crests, so ridges separate into pale planes.
 {const C=T.ShaderChunk;
 C.fog_pars_vertex=C.fog_pars_vertex+'\n#ifdef USE_FOG\nvarying vec3 vFogWP;\n#endif';
@@ -556,13 +555,10 @@ const chapters=[
 {title:'The white<br><i>hour.</i>',line:'Light everywhere. Even shadows hide.',action:'Read the wind',pos:v(-2,0,34),yaw:Math.PI,pitch:.06,skyTop:'#d8e9ec',skyHor:'#fdf2da',fog:.0033,ink:'#4a2f14',veil:['#5a3c1440','#3a240cd8','#2a1a08ee'],sun:v(.1,.8,-.45),sunColor:'#fff4e0',sunI:3.4,hemiI:2.3,glowAmt:1.6,exp:1.45,glow:'#fff2d8',kind:'wind',wind:1.6},
 {title:'A ring<br><i>of green.</i>',line:'Deep water, rising where the land dips low.',action:'Watch for the sandfish',pos:v(40,0,20),yaw:.695,pitch:-.16,skyTop:'#9cc4e0',skyHor:'#f0e2ba',fog:.0020,ink:'#3f2c12',veil:['#2c2c1030','#22301cd8','#1a2410ee'],sun:v(-.6,.5,.3),sunColor:'#ffe6c0',sunI:2.4,hemiI:1.9,glowAmt:.7,exp:1.12,glow:'#ffc98a',kind:'sandfish',wind:.6},
 {title:'The river<br><i>of stars.</i>',line:'The cold returns. The sky fills.',action:'Meet the fennec',pos:v(-17,0,36),yaw:-.44,pitch:.18,skyTop:'#060b1c',skyHor:'#16233f',fog:.0009,ink:'#f3ead9',veil:['#04081440','#060a1ae0','#04060ef7'],sun:v(-.4,.72,-.5),sunColor:'#a8bcf0',sunI:1.3,hemiI:1.2,glowAmt:.5,exp:1.02,glow:'#5a76b8',kind:'fennec',wind:.3}];
-let chapter=0,yaw=2.75,pitch=.05,targetYaw=2.75,targetPitch=.05,night=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches||_dq.has('t'),elapsed=0,last=performance.now(),dragged=false,down=null,encountered=false,frames=0;
-let focusKind=null;const focusV=v(0,0,0);const shFocus=v(0,0,0);const frameKind=_dq.get('frame');
+let chapter=0,yaw=2.75,pitch=.05,targetYaw=2.75,targetPitch=.05,night=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,elapsed=0,last=performance.now(),dragged=false,down=null,encountered=false,frames=0;
+let focusKind=null;const focusV=v(0,0,0);const shFocus=v(0,0,0);const frameKind=new URLSearchParams(location.search).get('frame');
 if(new URLSearchParams(location.search).get('clean'))document.body.classList.add('clean');
-function groundY(p){p.y=dune(p.x,p.z)+2.6;return p;}chapters.forEach(c=>groundY(c.pos));window.__s={camera,chapters,skyU,sunlight,camels,caraC,meshHeight,dune,renderer,scene};
-    if(dbgT!==null){const _c=chapters[0];yaw=targetYaw=_c.yaw;pitch=targetPitch=_c.pitch;camera.position.copy(_c.pos);
-      skyU.sunDir.value.copy(_c.sun).normalize();skyU.top.value.set(_c.skyTop);skyU.hor.value.set(_c.skyHor);skyU.glow.value.set(_c.glow);skyU.glowAmt.value=_c.glowAmt;renderer.toneMappingExposure=_c.exp;}
-    chapters[2].pos.y+=2.2;camera.position.copy(chapters[0].pos);
+function groundY(p){p.y=dune(p.x,p.z)+2.6;return p;}chapters.forEach(c=>groundY(c.pos));chapters[2].pos.y+=2.2;camera.position.copy(chapters[0].pos);
 function pauseUI(){const b=$('#pause');b.setAttribute('aria-pressed',String(paused));b.setAttribute('aria-label',paused?'Resume ambient motion':'Pause ambient motion');}pauseUI();
 function changeChapter(n){yawVel=0;chapter=(n+4)%4;const c=chapters[chapter];
 const ca=elapsed*.03+.32,cx=caraC.x+Math.sin(ca)*caraR,cz=caraC.z+Math.cos(ca)*caraR;const subject=chapter===0||chapter===1?v(cx,meshHeight(cx,cz)+1.2,cz):chapter===2?oasisC.clone().add(v(0,innerWidth<900?-2.05:.35,0)):chapter===3?fennec.position.clone().add(v(0,.4,0)):null;
@@ -596,8 +592,7 @@ function seq(t,durs){let tot=0;for(const d of durs)tot+=d;let u=((t%tot)+tot)%to
 const easeU=u=>smoothU(Math.min(1,Math.max(0,u)));
 // attack-hold-release envelope over a phase's local 0..1
 const ahr=(u,a,r)=>u<a?easeU(u/a):u>1-r?easeU((1-u)/r):1;
-function animate(now){requestAnimationFrame(animate);if(document.hidden)return;const dt=Math.max(0,Math.min((now-last)/1000,.15));last=now;if(!paused&&!encountered)elapsed+=dt;
-  if(dbgT!==null)elapsed=dbgT;const c=chapters[chapter];
+function animate(now){requestAnimationFrame(animate);if(document.hidden)return;const dt=Math.max(0,Math.min((now-last)/1000,.15));last=now;if(!paused&&!encountered)elapsed+=dt;const c=chapters[chapter];
 const watching=frameKind||(encountered?focusKind:null);
 const watchAnimal=watching==='caravan'||watching==='camel'?camels[1]:watching==='sandfish'?skink:watching==='fennec'?fennec:watching==='dove'?perchedDoves[0]:watching==='viper'?viper:watching==='sandgrouse'?grouse[0]:watching==='scarab'?scarab:watching==='agama'?agama:null;
 if(watchAnimal){const ap=watchAnimal.position,FL={fennec:.55,sandfish:.3,dove:.2,caravan:-1.0,camel:-1.0,viper:.12,sandgrouse:.18,scarab:.06,agama:.15},FD={caravan:32,camel:32,fennec:3.4,sandfish:2.4,dove:1.9,viper:1.3,sandgrouse:1.6,scarab:.9,agama:1.3},FO={dove:.3,caravan:.5,camel:.5,viper:.8,sandgrouse:.5,scarab:1.0,agama:.6},lift=FL[watching]??.5,dist=FD[watching]??3,ry=watchAnimal.rotation.y;
