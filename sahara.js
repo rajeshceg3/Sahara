@@ -209,20 +209,42 @@ scene.add(pool);
   function addGeo(g,m4,color){const pa=g.attributes.position,nv=pa.count,base=vi,ve=new T.Vector3();
     tc.set(color);for(let i=0;i<nv;i++){ve.fromBufferAttribute(pa,i).applyMatrix4(m4);pushV(ve,tc);}
     const ia=g.index;if(ia)for(let i=0;i<ia.count;i++)I.push(base+ia.getX(i));else for(let i=0;i<nv;i++)I.push(base+i);}
-  function frond(top,yaw0,e0,e1,L,w0,c0,c1,twist){
-    const S=16,dx=Math.cos(yaw0),dz=Math.sin(yaw0),px=-dz,pz=dx,rows=[];
-    let cx=top.x,cy=top.y,cz=top.z;
+  const FP=[],FC=[],FU=[],FI=[];let fvi=0;const tc3=new T.Color(),tc4=new T.Color();
+  const pushF=(x,y,z,c,u,v2)=>{FP.push(x,y,z);FC.push(c.r,c.g,c.b);FU.push(u,v2);return fvi++;};
+  const frondTex=(()=>{
+    const W=256,H=1024,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+    const g2=cv.getContext('2d');g2.clearRect(0,0,W,H);
+    g2.fillStyle='#ffffff';g2.strokeStyle='#ffffff';g2.lineJoin='round';g2.lineCap='round';
+    const N=26,env=t=>Math.sin(Math.PI*Math.pow(t,0.58));
+    g2.beginPath();g2.moveTo(W/2,H*0.005);
+    for(let k=0;k<=N*2;k++){const t=k/(N*2),hh=W*0.485*env(t),tooth=(k%2)?0.82:1.0;
+      g2.lineTo(W/2-hh*tooth,H*(0.005+t*0.985));}
+    for(let k=N*2;k>=0;k--){const t=k/(N*2),hh=W*0.485*env(t),tooth=(k%2)?0.82:1.0;
+      g2.lineTo(W/2+hh*tooth,H*(0.005+t*0.985));}
+    g2.closePath();g2.fill();
+    g2.globalCompositeOperation='destination-out';g2.lineWidth=4.5;g2.beginPath();
+    for(let k=1;k<N*2;k++){const t=k/(N*2),hh=W*0.485*env(t)*0.96,y=H*(0.005+t*0.985);
+      g2.moveTo(W/2-hh*0.20,y+7);g2.lineTo(W/2-hh*1.02,y-7);
+      g2.moveTo(W/2+hh*0.20,y+7);g2.lineTo(W/2+hh*1.02,y-7);}
+    g2.stroke();g2.globalCompositeOperation='source-over';
+    g2.lineWidth=6;g2.beginPath();g2.moveTo(W/2,8);g2.lineTo(W/2,H-10);g2.stroke();
+    const tx=new T.CanvasTexture(cv);tx.anisotropy=8;tx.generateMipmaps=false;tx.minFilter=T.LinearFilter;tx.magFilter=T.LinearFilter;return tx;
+  })();
+  function frond(bx,by,bz,yaw,e0,e1,L,c0,c1,twist){
+    const S=10,dx=Math.cos(yaw),dz=Math.sin(yaw),px=-dz,pz=dx,wmax=L*0.055;
+    let cx=bx,cy=by,cz=bz,prev=-1;
     for(let s=0;s<=S;s++){
-      const t=s/S,leaf=(s%2?0.52:1.0)*(0.9+0.1*Math.sin(s*2.1+twist));
-      const w=w0*(1-t*0.88)*leaf;
-      tc.copy(c0).lerp(c1,t*0.92+0.04*Math.sin(s*1.7+twist));
-      tc2.copy(tc).multiplyScalar(0.74);
-      rows.push({L:pushV(v(cx+px*w,cy-w*0.62,cz+pz*w),tc2),C:pushV(v(cx,cy+w*0.26,cz),tc),R:pushV(v(cx-px*w,cy-w*0.62,cz-pz*w),tc2)});
-      const tt=t*t*(3-2*t),a=e0+(e1-e0)*tt,ds=L/S;
-      cx+=dx*Math.cos(a)*ds;cy+=Math.sin(a)*ds;cz+=dz*Math.cos(a)*ds;
+      const t=s/S,w=wmax*(0.26+0.74*Math.sin(Math.PI*Math.min(1,t*1.12)))*(1-0.22*t),up=w*0.55;
+      tc.copy(c0).lerp(c1,Math.min(1,t*1.1));
+      tc2.copy(tc).multiplyScalar(0.98);
+      const a=pushF(cx+px*w,cy+up,cz+pz*w,tc2,0,t);
+      const b=pushF(cx,cy+w*0.12,cz,tc,0.5,t);
+      const c=pushF(cx-px*w,cy+up,cz-pz*w,tc2,1,t);
+      if(prev>=0){FI.push(prev,prev+1,a,a,prev+1,b);FI.push(prev+1,prev+2,b,b,prev+2,c);}
+      prev=a;
+      const tt=t*t*(3-2*t),ang=e0+(e1-e0)*tt,ds=L/S;
+      cx+=dx*Math.cos(ang)*ds;cy+=Math.sin(ang)*ds;cz+=dz*Math.cos(ang)*ds;
     }
-    for(let s=0;s<S;s++){const A=rows[s],B=rows[s+1];
-      I.push(A.L,B.L,A.C,B.L,B.C,A.C,A.C,B.C,A.R,B.C,B.R,A.R);}
   }
   function palm(x,z,h,leanA,leanAmt,sd){
     const rings=11,sides=7,rsc=0.82+0.42*((sd*13.7)%1),bend=0.5+((sd*7.3)%1);
@@ -247,24 +269,31 @@ scene.add(pool);
     const tx=x+Math.cos(leanA)*leanAmt*h,tz=z+Math.sin(leanA)*leanAmt*h;
     const top=v(tx,h,tz);
     const dry=((sd*5.1)%1)<0.28;
-    const hue=dry?0.115:0.205+0.075*((sd*3.7)%1);
-    const sat=dry?0.40:0.34+0.22*((sd*9.1)%1);
-    const lig=0.072+0.075*((sd*2.3)%1);
-    const g0=new T.Color().setHSL(hue,sat*1.15,lig),g1=new T.Color().setHSL(hue+0.02,sat,lig+0.115);
-    const b0=new T.Color('#8a6a3c'),b1=new T.Color('#4a3418');
-    const NF=26+Math.floor(((sd*17.3)%1)*14);
-    const dscale=0.8+0.5*((sd*11.9)%1);
+    const hue=dry?0.115:0.262+0.048*((sd*3.7)%1);
+    const sat=dry?0.40:0.46+0.20*((sd*9.1)%1);
+    const lig=0.048+0.052*((sd*2.3)%1);
+    const g0=new T.Color().setHSL(hue,sat*1.20,lig),g1=new T.Color().setHSL(hue+0.015,sat*1.05,lig+0.062);
+    const b0=new T.Color('#7d5c31'),b1=new T.Color('#4c351a');
+    const NF=112+Math.floor(((sd*17.3)%1)*24);
+    const Lc=0.46*h*(0.90+0.20*((sd*11.9)%1));
+    const crownH=0.30*h;
     for(let j=0;j<NF;j++){
-      const yaw=(j/NF)*6.28+sd+rr(-0.14,0.14),tier=j%3;
-      const L0=(2.7+1.1*((sd+j*0.37)%1))*Math.pow(h/5.2,0.9)*dscale;
-      const w0=0.33+0.13*((sd+j*0.61)%1);
-      if(tier===0)frond(top,yaw,1.30+0.25*dscale,0.02-0.30*dscale,L0*1.02,w0,g0,g1,sd+j);
-      else if(tier===1)frond(top,yaw,0.62+0.22*dscale,-0.45-0.35*dscale,L0*1.10,w0*1.05,g0,g1,sd+j);
-      else frond(top,yaw,0.26+0.16*dscale,-1.15-0.45*dscale,L0*1.16,w0*1.1,g0,g1,sd+j);
+      const yaw=(j/NF)*6.28+sd,tier=j%3;
+      const yb=top.y+(tier===0?crownH*0.26:0);
+      const jit=0.10*Math.sin(sd*3.1+j*1.7);
+      const fs2=0.80+0.40*((sd+j*2.93)%1);
+      const f0=tc3.copy(g0).multiplyScalar(fs2),f1=tc4.copy(g1).multiplyScalar(fs2);
+      if(tier===0)frond(top.x,yb,top.z,yaw,1.35+jit,0.55+jit,Lc*0.92,f0,f1,sd+j);
+      else if(tier===1)frond(top.x,yb,top.z,yaw,0.95+jit,-0.22+jit,Lc,f0,f1,sd+j);
+      else frond(top.x,yb,top.z,yaw,0.45+jit,-0.80+jit,Lc*0.96,f0,f1,sd+j);
     }
-    const skirt=Math.floor(((sd*4.4)%1)*12);
-    for(let j=0;j<skirt;j++)
-      frond(top,(j/Math.max(1,skirt))*6.28+sd+0.3,-0.75-0.3*((sd*6.1)%1),-2.05-0.5*((sd*2.9)%1),(1.15+0.7*((sd*8.3)%1))*(h/5.2),0.16+0.05*((sd*3.3)%1),b0,b1,sd+j);
+    const SK=9+Math.floor(((sd*4.4)%1)*5);
+    for(let j=0;j<SK;j++){
+      const yaw=(j/SK)*6.28+sd+0.4;
+      const back=0.5+0.5*Math.cos(yaw-(leanA+Math.PI));
+      const Ls=Lc*(0.62+0.30*back)*(0.85+0.30*((sd+j*0.7)%1));
+      frond(top.x,top.y-0.02,top.z,yaw,-0.24-0.12*back,-1.85-0.30*back,Ls,b0,b1,sd+j);
+    }
     if(((sd*7.7)%1)<0.45){
       const m=new T.Matrix4();
       for(let d=0;d<7;d++){const a=rr(0,6.28),r2=rr(0.1,0.3);
@@ -278,6 +307,11 @@ scene.add(pool);
     spots.push([oasisC.x+Math.sin(a)*r,oasisC.z+Math.cos(a)*r,a]);
   }
   spots.push([52,38,0],[64,47,0.4]);
+  /* placement pass: the two crowns that stood between the camera and the water are
+     moved out to the flanks; the left palm sits 17.9 units out, crown small and whole. */
+  spots[7][0]=44.0;spots[7][1]=49.0;
+  spots[8][0]=69.0;spots[8][1]=38.0;
+  spots[9][0]=46.0;spots[9][1]=41.7;
   for(const [x,z,a] of spots){
     const h=rr(4.2,7.6),leanA=a+rr(-0.9,0.9),leanAmt=rr(0.03,0.30),sd=rr(0,6.28);
     palm(x,z,h,leanA,leanAmt,sd);
@@ -288,6 +322,13 @@ scene.add(pool);
   pg.setIndex(I);pg.computeVertexNormals();
   const palms=new T.Mesh(pg,new T.MeshStandardMaterial({vertexColors:true,roughness:0.88,side:T.DoubleSide}));
   palms.castShadow=true;palms.receiveShadow=true;scene.add(palms);
+  const fg=new T.BufferGeometry();
+  fg.setAttribute('position',new T.BufferAttribute(new Float32Array(FP),3));
+  fg.setAttribute('color',new T.BufferAttribute(new Float32Array(FC),3));
+  fg.setAttribute('uv',new T.BufferAttribute(new Float32Array(FU),2));
+  fg.setIndex(FI);fg.computeVertexNormals();
+  const fronds=new T.Mesh(fg,new T.MeshStandardMaterial({map:frondTex,alphaTest:0.42,vertexColors:true,roughness:0.86,side:T.DoubleSide}));
+  fronds.castShadow=true;fronds.receiveShadow=true;scene.add(fronds);
   /* contact shadow: soft dark patch where each trunk meets the sand */
   {
     const CP=[],CA=[],CI=[];let cv=0;
