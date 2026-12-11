@@ -77,3 +77,17 @@ re-synced from here during that world's improvement round.
 17. **Examples are not requests.** A place named while explaining a key is
     illustration, not a build order. (Mombasa was named as such an example on
     2026-11-03; it is not a queued world.)
+
+## Frame timing
+
+18. **The frame delta is clamped at zero.** Every render loop derives its step as
+    `dt = Math.max(0, Math.min(rawDelta, cap))`. A frame whose timestamp lands
+    before the previous one (module load, tab resume, a frame already in flight)
+    yields a negative delta, and a negative delta makes any
+    `1 - Math.exp(-k * dt)` or `Math.pow(p, dt)` smoothing factor negative, so
+    lights, sky, fog and camera ease the wrong way and a visitor's first seconds
+    are lit wrong. Reviewer check, run against the served build: grep the render
+    loop for its delta (`getDelta()`, `now - last`, `now - lastTime`) and confirm
+    it is wrapped in `max(0, …)`; then shift one frame's timestamp back about a
+    second mid-transition (a chapter change or encounter) and confirm nothing
+    flashes, dims or drifts before it settles.
