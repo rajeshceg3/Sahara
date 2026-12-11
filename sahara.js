@@ -352,7 +352,38 @@ scene.add(pool);
     cs.renderOrder=1;scene.add(cs);
   }
 }
-seed=_s0;
+  /* Stones: clustered, angular, three-colour palette, kept off the dune faces. */
+  {
+    const rockGeo4=makeRock(53,7,0.55,1.0,1);
+    const slope=(x,z)=>{const e=1.3;const gx=(dune(x+e,z)-dune(x-e,z))/(2*e),gz=(dune(x,z+e)-dune(x,z-e))/(2*e);return Math.hypot(gx,gz);};
+    const ok=(x,z)=>slope(x,z)<0.17&&dune(x,z)<oasisC.y+1.4;
+    const K=["rockLime","rockGrey","rockIron"],C=["#c9b899","#9d9d95","#6a4a30"];
+    const cl=[[14,0.9],[19,2.5],[26,4.1],[31,5.4],[16,3.5],[23,0.15],[29,2.8],[21,5.7],[34,1.7]];
+    let placed=0;
+    for(const [cr,ca] of cl){
+      const ccx=oasisC.x+Math.sin(ca)*cr, ccz=oasisC.z+Math.cos(ca)*cr;
+      const n=4+Math.floor(rr(0,5));
+      for(let k=0;k<n;k++){
+        const x=ccx+rr(-2.6,2.6), z=ccz+rr(-2.6,2.6);
+        if(!ok(x,z)) continue;
+        const t=Math.floor(rr(0,3)), s=0.12+Math.pow(rr(0,1),2.0)*1.1;
+        stamp(K[t],rockGeo4,C[t],v(x,dune(x,z)-s*0.36,z),
+          v(s*rr(1.2,2.0),s*rr(0.42,0.8),s*rr(0.9,1.4)),
+          new T.Quaternion().setFromEuler(new T.Euler(rr(-0.18,0.18),rr(0,3.14),rr(-0.22,0.22))));
+        placed++;
+      }
+    }
+    /* desktop's near slab, and the phone's own stone, placed for the phone camera */
+    stamp("rockIron",rockGeo4,"#6a4a30",v(44.6,dune(44.6,33.4)-0.38,33.4),v(2.05,1.05,1.6),
+      new T.Quaternion().setFromEuler(new T.Euler(0.09,0.72,-0.07)));
+    stamp("rockLime",rockGeo4,"#c9b899",v(46.4,dune(46.4,35.4)-0.2,35.4),v(0.78,0.44,0.62),
+      new T.Quaternion().setFromEuler(new T.Euler(0.22,1.9,0.12)));
+    stamp("rockGrey",rockGeo4,"#9d9d95",v(48.6,dune(48.6,39.6)-0.32,39.6),v(1.5,0.86,1.2),
+      new T.Quaternion().setFromEuler(new T.Euler(0.12,0.42,-0.05)));
+    stamp("rockLime",rockGeo4,"#c9b899",v(49.8,dune(49.8,41.0)-0.12,41.0),v(0.42,0.24,0.36),
+      new T.Quaternion().setFromEuler(new T.Euler(0.3,2.3,0.1)));
+  }
+  seed=_s0;
 const grassTufts=new T.InstancedMesh(new T.ConeGeometry(.09,1.1,3),new T.MeshStandardMaterial({color:'#ffffff',roughness:.8,emissive:'#33471e',emissiveIntensity:.5,flatShading:true}),700);grassTufts.count=700;
 {const gc=new T.Color(),gdry=new T.Color('#a8a452'),gwet=new T.Color('#5d8a38');
 for(let i=0;i<700;i++){const a=range(0,6.28),r=8.7+Math.pow(rand(),1.35)*6.4,x=oasisC.x+Math.sin(a)*r,z=oasisC.z+Math.cos(a)*r;dummy.position.set(x,dune(x,z)+.3,z);dummy.scale.set(range(.5,1.1),range(.6,1.5),range(.5,1.1));dummy.rotation.set(range(-.2,.2),range(0,6.28),range(-.2,.2));dummy.updateMatrix();grassTufts.setMatrixAt(i,dummy.matrix);gc.copy(gwet).lerp(gdry,T.MathUtils.clamp((r-9.5)/5,0,1)*range(.3,1));grassTufts.setColorAt(i,gc);}}
