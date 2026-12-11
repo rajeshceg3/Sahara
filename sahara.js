@@ -99,7 +99,7 @@ const rippleTex = (() => {
   t.anisotropy = 8;
   return t;
 })();
-const sandMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rippleTex,bumpScale:4.1});sandMat.onBeforeCompile=sh=>{sh.uniforms.uSun=skyU.sunDir;sh.uniforms.uGl=skyU.glowAmt;sh.uniforms.uPool={value:new T.Vector2(oasisC.x,oasisC.z)};sh.uniforms.uWaterY={value:waterY};sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;').replace('void main() {','varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','{vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 vd=normalize(vViewPosition);float nv=clamp(dot(normal,vd),0.,1.);float rim=pow(1.-nv,2.2)*smoothstep(-.05,.55,dot(normal,sv));float ld=smoothstep(-.12,.38,dot(normal,sv));outgoingLight*=mix(.80,1.,ld)*mix(1.,vec3(.96,.93,1.04).x,0.)*1.0;outgoingLight=mix(outgoingLight,outgoingLight*vec3(.93,.95,1.08),(1.-ld)*.6);outgoingLight+=vec3(1.,.6,.28)*rim*.26*clamp(uGl,0.,1.2)*(1.-smoothstep(40.,260.,length(vViewPosition))*.5);float _wd=length(vWPos.xz-uPool);float _wh=vWPos.y-uWaterY;float _wet=clamp((1.0-smoothstep(0.0,0.50,_wh))*(1.0-smoothstep(-0.80,0.05,_wh))*(1.0-smoothstep(5.0,15.0,_wd)),0.0,1.0);outgoingLight*=mix(1.0,0.60,_wet);outgoingLight=mix(outgoingLight,outgoingLight*vec3(.88,.88,.86),_wet);}\n#include <opaque_fragment>').replace('void main() {','uniform vec3 uSun;uniform float uGl;uniform vec2 uPool;uniform float uWaterY;varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>',T.ShaderChunk.bumpmap_pars_fragment.replace('uniform float bumpScale;','uniform float bumpScale;float bumpFade(){return 1.-smoothstep(12.,72.,length(vViewPosition));}').replace(/\bbumpScale\s*\*/g,'bumpScale*bumpFade()*'));};
+const sandMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rippleTex,bumpScale:4.1});sandMat.onBeforeCompile=sh=>{sh.uniforms.uSun=skyU.sunDir;sh.uniforms.uGl=skyU.glowAmt;sh.uniforms.uPool={value:new T.Vector2(oasisC.x,oasisC.z)};sh.uniforms.uWaterY={value:waterY};sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;').replace('void main() {','varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','{vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 vd=normalize(vViewPosition);float nv=clamp(dot(normal,vd),0.,1.);float rim=pow(1.-nv,2.2)*smoothstep(-.05,.55,dot(normal,sv));float ld=smoothstep(-.12,.38,dot(normal,sv));outgoingLight*=mix(.80,1.,ld)*mix(1.,vec3(.96,.93,1.04).x,0.)*1.0;outgoingLight=mix(outgoingLight,outgoingLight*vec3(.93,.95,1.08),(1.-ld)*.6);outgoingLight+=vec3(1.,.6,.28)*rim*.26*clamp(uGl,0.,1.2)*(1.-smoothstep(40.,260.,length(vViewPosition))*.5);float _wd=length(vWPos.xz-uPool);float _wh=vWPos.y-uWaterY;float _wet=clamp((1.0-smoothstep(0.05,0.85,_wh))*smoothstep(-0.60,0.02,_wh)*(1.0-smoothstep(6.0,17.0,_wd)),0.0,1.0);outgoingLight*=mix(1.0,0.52,_wet);outgoingLight=mix(outgoingLight,outgoingLight*vec3(.86,.87,.88),_wet);}\n#include <opaque_fragment>').replace('void main() {','uniform vec3 uSun;uniform float uGl;uniform vec2 uPool;uniform float uWaterY;varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>',T.ShaderChunk.bumpmap_pars_fragment.replace('uniform float bumpScale;','uniform float bumpScale;float bumpFade(){return 1.-smoothstep(12.,72.,length(vViewPosition));}').replace(/\bbumpScale\s*\*/g,'bumpScale*bumpFade()*'));};
 const floor=new T.Mesh(geo,sandMat);floor.receiveShadow=true;scene.add(floor);
 const dummy=new T.Object3D(),v=(x,y,z)=>new T.Vector3(x,y,z),up=v(0,1,0);
 const batches={};function inst(key,geoI,color,max=3000){if(!batches[key]){const mesh=new T.InstancedMesh(geoI,mat(color,.92,!/^(rock|shrub)/.test(key)),max);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=true;
@@ -171,14 +171,15 @@ const pool=new T.Mesh(poolDisc(16,_PSEG,_PRS),new T.ShaderMaterial({
   vertexShader:'varying vec3 w;varying float vR;attribute float aR;void main(){vR=aR;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec3 w;varying float vR;
     uniform float time,night;uniform vec3 uSun,uSky,uTop,ctr;
-    float h(vec2 p){return sin(p.x*1.7+p.y*0.6)+0.5*sin(p.x*-0.9+p.y*2.1)+0.25*sin(p.x*3.3+p.y*2.9)+0.20*sin(p.x*5.7-p.y*4.3)+0.10*sin(p.x*11.3+p.y*9.1);}
+    float h(vec2 p){return sin(dot(p,vec2(0.9272,0.3746))*1.7)+0.52*sin(dot(p,vec2(-0.6157,0.7880))*2.9+1.3)+0.26*sin(dot(p,vec2(0.4384,-0.8988))*5.1+4.1);}
     void main(){
-      vec2 p=w.xz;float t=time;float e=0.10;
+      vec2 p=w.xz;float t=time;float e=0.08;
+      p+=0.42*vec2(sin(p.y*0.61+t*0.19),cos(p.x*0.53-t*0.23));
       vec2 o=vec2(t*0.32,-t*0.21);
-      float n0=h(p*0.85+o);
-      float nx=h((p+vec2(e,0.))*0.85+o)-n0;
-      float nz=h((p+vec2(0.,e))*0.85+o)-n0;
-      float _edge=1.0-smoothstep(0.92,1.0,vR);vec3 N=normalize(vec3(-nx*1.15*_edge,1.0,-nz*1.15*_edge));
+      float n0=h(p*1.25+o);
+      float nx=h((p+vec2(e,0.))*1.25+o)-n0;
+      float nz=h((p+vec2(0.,e))*1.25+o)-n0;
+      float _edge=1.0-smoothstep(0.92,1.0,vR);vec3 N=normalize(vec3(-nx*1.35*_edge,1.0,-nz*1.35*_edge));
       vec3 V=normalize(cameraPosition-w);
       vec3 Hv=normalize(normalize(uSun)+V);
       float spec=pow(max(dot(N,Hv),0.0),140.0);
@@ -191,7 +192,9 @@ const pool=new T.Mesh(poolDisc(16,_PSEG,_PRS),new T.ShaderMaterial({
       float ang=atan(w.z-ctr.z,w.x-ctr.x);
       float refl=pow(0.5+0.5*sin(ang*7.0+0.9),2.0)*smoothstep(0.30,1.0,vR)*(0.55+0.25*sin(ang*2.0-0.4));
       col=mix(col,vec3(.075,.145,.105),clamp(refl,0.0,1.0)*0.16);
-      col=mix(col,mix(uSky,uTop,0.35)*0.88,fres*0.38);
+      vec3 Rv=reflect(-V,N);float up=clamp(Rv.y,0.0,1.0);
+      vec3 skyC=mix(uSky,uTop,pow(up,0.55))+vec3(0.10,0.09,0.07)*pow(1.0-up,4.0);
+      col=mix(col,skyC*0.94,fres*0.66);
       col+=vec3(1.0,.97,.86)*spec*1.6;
       col+=vec3(.95,.99,.94)*spec2*0.10;
       vec3 nit=mix(vec3(.015,.045,.105),vec3(.16,.24,.40),pow(vR,1.4)*0.5+fres*0.55);
@@ -201,6 +204,29 @@ const pool=new T.Mesh(poolDisc(16,_PSEG,_PRS),new T.ShaderMaterial({
 }));
 pool.position.set(oasisC.x,waterY,oasisC.z);
 scene.add(pool);
+/* ---- wet shore: a damp band on the sand itself, following the waterline ---- */
+{
+  const SEG=_PSEG,P2=[],A2=[],I2=[],OFF=[0.0,0.34,0.95],AL=[0.80,0.46,0.0];
+  for(let k=0;k<=SEG;k++){
+    const kk=k%SEG,a=kk/SEG*Math.PI*2,R=_PRS[kk];
+    for(let j=0;j<3;j++){
+      const r=R+OFF[j],x=oasisC.x+Math.cos(a)*r,z=oasisC.z+Math.sin(a)*r;
+      P2.push(x,dune(x,z)+0.035+0.012*j,z);A2.push(AL[j]);
+    }
+  }
+  for(let k=0;k<SEG;k++){const b=k*3,b2=((k+1)%SEG)*3;
+    for(let j=0;j<2;j++)I2.push(b+j,b2+j,b2+j+1,b+j,b2+j+1,b+j+1);}
+  const g2=new T.BufferGeometry();
+  g2.setAttribute('position',new T.Float32BufferAttribute(P2,3));
+  g2.setAttribute('aA',new T.Float32BufferAttribute(A2,1));
+  g2.setIndex(I2);g2.computeVertexNormals();
+  const shore=new T.Mesh(g2,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+    polygonOffset:true,polygonOffsetFactor:-3,
+    uniforms:{night:{value:0}},
+    vertexShader:'attribute float aA;varying float vA;void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying float vA;uniform float night;void main(){vec3 c=mix(vec3(0.55,0.39,0.23),vec3(0.12,0.12,0.14),night);gl_FragColor=vec4(c,vA*0.72);}'}));
+  shore.renderOrder=1;scene.add(shore);
+}
 /* ---- palms: a crowd, not a chorus line ---- */
 {
   const P=[],Cc=[],I=[];let vi=0;
@@ -312,9 +338,15 @@ scene.add(pool);
   spots[7][0]=44.0;spots[7][1]=49.0;
   spots[8][0]=69.0;spots[8][1]=38.0;
   spots[9][0]=46.0;spots[9][1]=41.7;
-  for(const [x,z,a] of spots){
+  /* a palm needs a stride of dry ground between trunk and water, so a spot
+     whose ground sits at or below the waterline is pushed outward until it clears */
+  for(const sp of spots){
+    const a=sp[2],dx=sp[0]-oasisC.x,dz=sp[1]-oasisC.z,d0=Math.hypot(dx,dz)||1;
+    for(let k=0;k<24&&dune(sp[0],sp[1])<waterY+0.9;k++){
+      const r=d0+0.45*(k+1);sp[0]=oasisC.x+dx/d0*r;sp[1]=oasisC.z+dz/d0*r;
+    }
     const h=rr(4.2,7.6),leanA=a+rr(-0.9,0.9),leanAmt=rr(0.03,0.30),sd=rr(0,6.28);
-    palm(x,z,h,leanA,leanAmt,sd);
+    palm(sp[0],sp[1],h,leanA,leanAmt,sd);
   }
   const pg=new T.BufferGeometry();
   pg.setAttribute('position',new T.BufferAttribute(new Float32Array(P),3));
@@ -356,7 +388,7 @@ scene.add(pool);
   {
     const rockGeo4=makeRock(53,7,0.55,1.0,1),rockGeo5=makeRock(97,4,0.5,1.0,1);
     const slope=(x,z)=>{const e=1.3;const gx=(dune(x+e,z)-dune(x-e,z))/(2*e),gz=(dune(x,z+e)-dune(x,z-e))/(2*e);return Math.hypot(gx,gz);};
-    const ok=(x,z)=>slope(x,z)<0.17&&dune(x,z)<oasisC.y+1.4;
+    const ok=(x,z)=>slope(x,z)<0.17&&dune(x,z)<oasisC.y+1.4&&dune(x,z)>waterY+0.45;
     const K=["rockLime","rockGrey","rockIron"],C=["#c9b899","#9d9d95","#6a4a30"];
     const cl=[[14,0.9],[19,2.5],[26,4.1],[31,5.4],[16,3.5],[23,0.15],[29,2.8],[21,5.7],[34,1.7]];
     let placed=0;
@@ -386,7 +418,7 @@ scene.add(pool);
   seed=_s0;
 const grassTufts=new T.InstancedMesh(new T.ConeGeometry(.09,1.1,3),new T.MeshStandardMaterial({color:'#ffffff',roughness:.8,emissive:'#33471e',emissiveIntensity:.5,flatShading:true}),700);grassTufts.count=700;
 {const gc=new T.Color(),gdry=new T.Color('#a8a452'),gwet=new T.Color('#5d8a38');
-for(let i=0;i<700;i++){const a=range(0,6.28),r=8.7+Math.pow(rand(),1.35)*6.4,x=oasisC.x+Math.sin(a)*r,z=oasisC.z+Math.cos(a)*r;dummy.position.set(x,dune(x,z)+.3,z);dummy.scale.set(range(.5,1.1),range(.6,1.5),range(.5,1.1));dummy.rotation.set(range(-.2,.2),range(0,6.28),range(-.2,.2));dummy.updateMatrix();grassTufts.setMatrixAt(i,dummy.matrix);gc.copy(gwet).lerp(gdry,T.MathUtils.clamp((r-9.5)/5,0,1)*range(.3,1));grassTufts.setColorAt(i,gc);}}
+for(let i=0;i<700;i++){let a=range(0,6.28),r=8.7+Math.pow(rand(),1.35)*6.4,x=oasisC.x+Math.sin(a)*r,z=oasisC.z+Math.cos(a)*r;for(let _k=0;_k<16&&dune(x,z)<oasisC.y+0.56;_k++){r+=0.4;x=oasisC.x+Math.sin(a)*r;z=oasisC.z+Math.cos(a)*r;}dummy.position.set(x,dune(x,z)+.3,z);dummy.scale.set(range(.5,1.1),range(.6,1.5),range(.5,1.1));dummy.rotation.set(range(-.2,.2),range(0,6.28),range(-.2,.2));dummy.updateMatrix();grassTufts.setMatrixAt(i,dummy.matrix);gc.copy(gwet).lerp(gdry,T.MathUtils.clamp((r-9.5)/5,0,1)*range(.3,1));grassTufts.setColorAt(i,gc);}}
 scene.add(grassTufts);
 // Sun, halo, moon, stars, and the Milky Way band.
 const radTex=(inner,mid)=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,'+inner+')');g.addColorStop(.55,'rgba(255,255,255,'+mid+')');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new T.CanvasTexture(c);};
