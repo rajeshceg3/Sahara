@@ -147,11 +147,13 @@ function shoreR(a){
   return 8.5;
 }
 function poolDisc(rings,seg,RS){
-  const P=[],A=[],R=[],I=[];
-  P.push(0,0,0);A.push(0);R.push(0);
+  const P=[],A=[],R=[],I=[],D=[];
+  const dep=(x,z)=>Math.max(0,Math.min(1,(waterY-dune(x,z))*0.30));
+  P.push(0,0,0);A.push(0);R.push(0);D.push(dep(oasisC.x,oasisC.z));
   for(let r=1;r<=rings;r++){const f=r/rings;
     for(let k=0;k<seg;k++){const a=k/seg*Math.PI*2,rad=RS[k]*f;
-      P.push(Math.cos(a)*rad,0,Math.sin(a)*rad);A.push(a);R.push(f);}}
+      P.push(Math.cos(a)*rad,0,Math.sin(a)*rad);A.push(a);R.push(f);
+      D.push(dep(oasisC.x+Math.cos(a)*rad,oasisC.z+Math.sin(a)*rad));}}
   for(let k=0;k<seg;k++)I.push(0,1+(k+1)%seg,1+k);
   for(let r=1;r<rings;r++){const b0=1+(r-1)*seg,b1=1+r*seg;
     for(let k=0;k<seg;k++){const k2=(k+1)%seg;I.push(b0+k,b1+k2,b0+k2,b0+k,b1+k,b1+k2);}}
@@ -159,6 +161,7 @@ function poolDisc(rings,seg,RS){
   g.setAttribute('position',new T.Float32BufferAttribute(P,3));
   g.setAttribute('aA',new T.Float32BufferAttribute(A,1));
   g.setAttribute('aR',new T.Float32BufferAttribute(R,1));
+  g.setAttribute('aD',new T.Float32BufferAttribute(D,1));
   g.setIndex(I);g.computeVertexNormals();return g;
 }
 const _NT=384,_TBL=(()=>{const t=[];for(let k=0;k<_NT;k++)t.push(shoreR(k/_NT*6.28319));return t;})();
@@ -168,38 +171,39 @@ const _PRS=(()=>{const A2=[];for(let k=0;k<_PSEG;k++){const u=k/_PSEG*_NT,i0=Mat
 const pool=new T.Mesh(poolDisc(16,_PSEG,_PRS),new T.ShaderMaterial({
   side:T.DoubleSide,
   uniforms:{time:{value:0},night:{value:0},ctr:{value:oasisC.clone()},uSun:skyU.sunDir,uSky:skyU.hor,uTop:skyU.top},
-  vertexShader:'varying vec3 w;varying float vR;attribute float aR;void main(){vR=aR;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 w;varying float vR;
+  vertexShader:'varying vec3 w;varying float vR;varying float vD;attribute float aR;attribute float aD;void main(){vR=aR;vD=aD;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 w;varying float vR;varying float vD;
     uniform float time,night;uniform vec3 uSun,uSky,uTop,ctr;
     float h(vec2 p){return sin(dot(p,vec2(0.9272,0.3746))*1.7)+0.52*sin(dot(p,vec2(-0.6157,0.7880))*2.9+1.3)+0.26*sin(dot(p,vec2(0.4384,-0.8988))*5.1+4.1);}
     void main(){
-      vec2 p=w.xz;float t=time;float e=0.08;
-      p+=0.42*vec2(sin(p.y*0.61+t*0.19),cos(p.x*0.53-t*0.23));
-      vec2 o=vec2(t*0.32,-t*0.21);
-      float n0=h(p*1.25+o);
-      float nx=h((p+vec2(e,0.))*1.25+o)-n0;
-      float nz=h((p+vec2(0.,e))*1.25+o)-n0;
-      float _edge=1.0-smoothstep(0.92,1.0,vR);vec3 N=normalize(vec3(-nx*1.35*_edge,1.0,-nz*1.35*_edge));
+      vec2 p=w.xz;float t=time;
+      float dist=length(cameraPosition-w);
+      float sc=mix(1.15,0.34,smoothstep(15.0,46.0,dist));
+      vec2 q=p*sc;
+      q+=0.55*vec2(sin(q.y*0.63+t*0.15),cos(q.x*0.57-t*0.18));
+      float e=0.09;
+      float n0=h(q+t*0.05);
+      float nx=h(q+vec2(e,0.0)+t*0.05)-n0;
+      float nz=h(q+vec2(0.0,e)+t*0.05)-n0;
+      float _edge=1.0-smoothstep(0.88,1.0,vR);
+      vec3 N=normalize(vec3(-nx*0.72*_edge,1.0,-nz*0.72*_edge));
       vec3 V=normalize(cameraPosition-w);
-      vec3 Hv=normalize(normalize(uSun)+V);
-      float spec=pow(max(dot(N,Hv),0.0),140.0);
-      float spec2=pow(max(dot(N,Hv),0.0),18.0);
-      float fres=pow(1.0-max(dot(N,V),0.0),3.0);
-      vec3 deep=vec3(.048,.150,.160),shallow=vec3(.44,.72,.65);
-      vec3 col=mix(deep,shallow,pow(vR,2.3)*0.86+0.03);
-      col=mix(col,vec3(.56,.78,.70),smoothstep(.90,1.0,vR)*0.55);
-      col*=mix(0.55,1.0,smoothstep(0.0,0.10,1.0-vR));
-      float ang=atan(w.z-ctr.z,w.x-ctr.x);
-      float refl=pow(0.5+0.5*sin(ang*7.0+0.9),2.0)*smoothstep(0.30,1.0,vR)*(0.55+0.25*sin(ang*2.0-0.4));
-      col=mix(col,vec3(.075,.145,.105),clamp(refl,0.0,1.0)*0.16);
+      float fres=pow(1.0-max(dot(N,V),0.0),5.0);
+      float flatF=pow(1.0-max(V.y,0.0),4.0);
       vec3 Rv=reflect(-V,N);float up=clamp(Rv.y,0.0,1.0);
-      vec3 skyC=mix(uSky,uTop,pow(up,0.55))+vec3(0.10,0.09,0.07)*pow(1.0-up,4.0);
-      col=mix(col,skyC*0.94,fres*0.66);
-      col+=vec3(1.0,.97,.86)*spec*1.6;
-      col+=vec3(.95,.99,.94)*spec2*0.10;
-      vec3 nit=mix(vec3(.015,.045,.105),vec3(.16,.24,.40),pow(vR,1.4)*0.5+fres*0.55);
-      nit+=vec3(.65,.78,1.0)*spec*0.55;
-      gl_FragColor=vec4(mix(col,nit,night),1.);
+      vec3 skyC=mix(uSky,uTop,pow(up,0.55));
+      vec3 shallow=vec3(.29,.51,.45),deep=vec3(.045,.135,.155);
+      vec3 body=mix(shallow,deep,pow(clamp(vD,0.0,1.0),0.7));
+      float far=smoothstep(0.20,1.0,vR);
+      float big=0.5+0.5*sin(dot(p,vec2(0.313,0.221))*0.85+t*0.06);
+      vec3 col=mix(body,skyC*1.02,clamp(flatF*0.85+0.28*far+0.07*big*far,0.0,0.84));
+      vec3 Hv=normalize(normalize(uSun)+V);
+      float spec=pow(max(dot(N,Hv),0.0),180.0);
+      float glint=pow(max(dot(N,Hv),0.0),26.0)*0.30;
+      col+=vec3(1.0,.97,.88)*(spec*2.2+glint*0.8);
+      vec3 nit=mix(vec3(.015,.045,.105),vec3(.16,.24,.40),fres*0.6+0.22);
+      nit+=vec3(.65,.78,1.0)*spec*0.6;
+      gl_FragColor=vec4(mix(col,nit,night),1.0);
     }`
 }));
 pool.position.set(oasisC.x,waterY,oasisC.z);
@@ -224,7 +228,7 @@ scene.add(pool);
     polygonOffset:true,polygonOffsetFactor:-3,
     uniforms:{night:{value:0}},
     vertexShader:'attribute float aA;varying float vA;void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying float vA;uniform float night;void main(){vec3 c=mix(vec3(0.55,0.39,0.23),vec3(0.12,0.12,0.14),night);gl_FragColor=vec4(c,vA*0.72);}'}));
+    fragmentShader:'varying float vA;uniform float night;void main(){vec3 c=mix(vec3(0.44,0.26,0.11),vec3(0.10,0.09,0.10),night);gl_FragColor=vec4(c,vA*0.86);}'}));
   shore.renderOrder=1;scene.add(shore);
 }
 /* ---- palms: a crowd, not a chorus line ---- */
