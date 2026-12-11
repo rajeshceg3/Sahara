@@ -57,6 +57,13 @@ re-synced from here during that world's improvement round.
 12. **Flat 2D worlds that want 360 are explicit rebuild work** - tracked,
     scoped, never silently excluded and never a bolted-on rotation.
 
+18. **Detail has to fit the surface carrying it.** Before adding a shape to
+    terrain, mesh or grid, check the resolution can represent it. If the
+    surface is coarser than the feature, say so and build the surface that can
+    hold it, or drop the feature - do not displace vertices until something
+    approximates it. An approximated feature reads as a different and worse
+    thing: a raised lip on a 2.4-unit grid is not a wet edge, it is a bund.
+
 ## Fleet operations
 
 13. Ship via pull request; merge only after browser verification; re-verify
