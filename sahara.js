@@ -2,6 +2,7 @@ import * as T from './three.module.min.js';
 import { createSoundscape } from './soundscape/soundscape-engine.js';
 import soundProgram from './soundscape/soundscape-program.js';
 const $=s=>document.querySelector(s), canvas=$('#desert');
+const _dq=new URLSearchParams(location.search),dbgT=_dq.has('t')?parseFloat(_dq.get('t')):null;
 // Layered haze: far air pools in the hollows and thins over crests, so ridges separate into pale planes.
 {const C=T.ShaderChunk;
 C.fog_pars_vertex=C.fog_pars_vertex+'\n#ifdef USE_FOG\nvarying vec3 vFogWP;\n#endif';
@@ -51,16 +52,54 @@ c.lerp(light,Math.max(0,Math.min(1,(t-.55)*2.2))*.7);
 const v2=1+.05*Math.sin(p.getX(i)*.02)*Math.sin(p.getZ(i)*.017);
 colors[i*3]=c.r*v2;colors[i*3+1]=c.g*v2;colors[i*3+2]=c.b*v2;}
 geo.setAttribute('color',new T.BufferAttribute(colors,3));}
-const rippleTex=(()=>{const N=512,cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d'),d=x.createImageData(N,N);let q=9;const R=()=>{q=(q*16807)%2147483647;return q/2147483647;};const P=6.28318;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const u=i/N,w=j/N;
-const warp=.07*Math.sin(w*P*2+u*P)+.04*Math.sin(w*P*5+u*P*3)+.025*Math.sin(w*P*11-u*P*7);
-const ph=(u+warp)*P*8+.9*Math.sin(w*P*3+u*P*2)*Math.sin(u*P*5+w*P);
-const s1=Math.sin(ph);const crest=Math.pow(.5+.5*s1,1.6);
-const amp=.7+.3*Math.sin(w*P*3+1)*Math.sin(u*P*2);
-const fine=.5+.5*Math.sin((u*P*29+warp*40)+Math.sin(w*P*13)*2.2);
-let val=.5*crest*amp+.12*fine+.2;
-val+=(R()-.5)*.16;
-val=Math.max(0,Math.min(1,val));const k=(j*N+i)*4;d.data[k]=d.data[k+1]=d.data[k+2]=Math.floor(val*255);d.data[k+3]=255;}x.putImageData(d,0,0);const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(26,26);t.anisotropy=8;return t;})();
-const sandMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rippleTex,bumpScale:3.2});sandMat.onBeforeCompile=sh=>{sh.uniforms.uSun=skyU.sunDir;sh.uniforms.uGl=skyU.glowAmt;sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','{vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 vd=normalize(vViewPosition);float nv=clamp(dot(normal,vd),0.,1.);float rim=pow(1.-nv,2.2)*smoothstep(-.05,.55,dot(normal,sv));float ld=smoothstep(-.12,.38,dot(normal,sv));outgoingLight*=mix(.80,1.,ld)*mix(1.,vec3(.96,.93,1.04).x,0.)*1.0;outgoingLight=mix(outgoingLight,outgoingLight*vec3(.93,.95,1.08),(1.-ld)*.6);outgoingLight+=vec3(1.,.6,.28)*rim*.26*clamp(uGl,0.,1.2)*(1.-smoothstep(40.,260.,length(vViewPosition))*.5);}\n#include <opaque_fragment>').replace('void main() {','uniform vec3 uSun;uniform float uGl;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>',T.ShaderChunk.bumpmap_pars_fragment.replace('uniform float bumpScale;','uniform float bumpScale;float bumpFade(){return 1.-smoothstep(22.,80.,length(vViewPosition));}').replace(/\bbumpScale\s*\*/g,'bumpScale*bumpFade()*'));};
+const rippleTex = (() => {
+  const N = 1024, cv = document.createElement("canvas");
+  cv.width = cv.height = N;
+  const x = cv.getContext("2d"), d = x.createImageData(N, N);
+  const hsh = (i, j, per) => {
+    i = ((i % per) + per) % per; j = ((j % per) + per) % per;
+    const s = Math.sin(i * 127.1 + j * 311.7 + per * 7.13) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const vn = (u, w, per) => {
+    const i = Math.floor(u), j = Math.floor(w), fu = u - i, fw = w - j;
+    const su = fu * fu * (3 - 2 * fu), sw = fw * fw * (3 - 2 * fw);
+    const a = hsh(i, j, per), b = hsh(i + 1, j, per), c = hsh(i, j + 1, per), e = hsh(i + 1, j + 1, per);
+    const top = a + (b - a) * su, bot = c + (e - c) * su;
+    return top + (bot - top) * sw;
+  };
+  const fbm = (u, w, per, o) => {
+    let s = 0, a = 0.5, f = 1, n = 0;
+    for (let k = 0; k < o; k++) { s += a * vn(u * f, w * f, per * f); n += a; a *= 0.5; f *= 2; }
+    return s / n;
+  };
+  const P = 6, CYC = 9, TAU = 6.28318;
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const u = i / N, w = j / N;
+      const drift = fbm(u, w, P, 3);
+      const rot = 0.62 + (fbm(u + 0.31, w + 0.77, P, 2) - 0.5) * 1.25;
+      const cu = u * Math.cos(rot) + w * Math.sin(rot);
+      const ph = TAU * (cu * CYC + (drift - 0.5) * 1.9);
+      const crest = Math.pow(0.5 + 0.5 * Math.sin(ph), 1.7);
+      const fine1 = Math.sin(ph * 3.0 + drift * 9.0) * 0.10;
+      const fine2 = Math.sin(ph * 7.0 - drift * 15.0) * 0.05;
+      const patch = Math.min(1, Math.max(0, (fbm(u * 0.7 + 0.13, w * 0.7 + 0.61, P, 2) - 0.26) / 0.24));
+      const grain = vn(u * 430, w * 430, 430) * 0.4 + vn(u * 220, w * 220, 220) * 0.35 + vn(u * 90, w * 90, 90) * 0.25;
+      let val = 0.40 + patch * (0.52 * crest - 0.18 + fine1 + fine2) + (grain - 0.5) * 0.40 + (drift - 0.5) * 0.10;
+      val = Math.max(0, Math.min(1, val));
+      const k = (j * N + i) * 4;
+      d.data[k] = d.data[k + 1] = d.data[k + 2] = Math.floor(val * 255);
+      d.data[k + 3] = 255;
+    }
+  x.putImageData(d, 0, 0);
+  const t = new T.CanvasTexture(cv);
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.repeat.set(20, 20);
+  t.anisotropy = 8;
+  return t;
+})();
+const sandMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rippleTex,bumpScale:4.1});sandMat.onBeforeCompile=sh=>{sh.uniforms.uSun=skyU.sunDir;sh.uniforms.uGl=skyU.glowAmt;sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','{vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 vd=normalize(vViewPosition);float nv=clamp(dot(normal,vd),0.,1.);float rim=pow(1.-nv,2.2)*smoothstep(-.05,.55,dot(normal,sv));float ld=smoothstep(-.12,.38,dot(normal,sv));outgoingLight*=mix(.80,1.,ld)*mix(1.,vec3(.96,.93,1.04).x,0.)*1.0;outgoingLight=mix(outgoingLight,outgoingLight*vec3(.93,.95,1.08),(1.-ld)*.6);outgoingLight+=vec3(1.,.6,.28)*rim*.26*clamp(uGl,0.,1.2)*(1.-smoothstep(40.,260.,length(vViewPosition))*.5);}\n#include <opaque_fragment>').replace('void main() {','uniform vec3 uSun;uniform float uGl;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>',T.ShaderChunk.bumpmap_pars_fragment.replace('uniform float bumpScale;','uniform float bumpScale;float bumpFade(){return 1.-smoothstep(12.,72.,length(vViewPosition));}').replace(/\bbumpScale\s*\*/g,'bumpScale*bumpFade()*'));};
 const floor=new T.Mesh(geo,sandMat);floor.receiveShadow=true;scene.add(floor);
 const dummy=new T.Object3D(),v=(x,y,z)=>new T.Vector3(x,y,z),up=v(0,1,0);
 const batches={};function inst(key,geoI,color,max=3000){if(!batches[key]){const mesh=new T.InstancedMesh(geoI,mat(color,.92,!/^(rock|shrub)/.test(key)),max);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=true;
@@ -312,10 +351,10 @@ scene.add(train);
 {const SEG=64,RING=34,H=16;const pos=[],col=[],idx=[];const bands=['#c79a6c','#cfa377','#bf9266','#d3a87e','#c59870','#b98c63'];const cc=new T.Color();
 const nz=(a,y)=>Math.sin(a*3+y*.5)*.5+Math.sin(a*7-y*.9)*.3+Math.sin(a*13+y*1.7)*.12;
 for(let r=0;r<=RING;r++){const u=r/RING,y=u*H;for(let k=0;k<=SEG;k++){const a=k/SEG*Math.PI*2;
-const step=Math.floor(u*6)/6,ledge=(u*6-Math.floor(u*6)),talus=Math.exp(-u*5)*14,rad=(30+talus-step*7-Math.pow(ledge,6)*4)*(1+.12*nz(a,y)+.05*Math.sin(a*2.0));
+const talus=Math.exp(-u*4.2)*13,rad=(30+talus-9.*Math.pow(u,.55)-5.5*u*u)*(1+.15*nz(a,y)+.07*Math.sin(a*2.0)+.05*nz(a*2.3,y*1.7))*(0.96+0.04*Math.cos(u*3.1));
 const top=u>.985?rad*(.9+.1*Math.sin(a*5)):rad;
 const x=Math.cos(a)*top,z=Math.sin(a)*top*.55;pos.push(x,y,z);
-const b=Math.floor(u*H*.4+nz(a,y)*.1);cc.set(bands[((b%6)+6)%6]);cc.lerp(new T.Color('#e0b27e'),Math.exp(-u*5)*.55);cc.multiplyScalar(.95+.05*Math.sin(a*9+u*30));if(u>.99)cc.lerp(new T.Color('#c9a070'),.6);col.push(cc.r,cc.g,cc.b);}}
+const bf=u*H*.4+nz(a,y)*.1,b=Math.floor(bf),bt=Math.min(1,Math.max(0,(bf-b-.3)/.4)),b2=((b+1)%6+6)%6;cc.set(bands[((b%6)+6)%6]);cc.lerp(new T.Color(bands[b2]),bt*.9);cc.lerp(new T.Color('#e0b27e'),Math.exp(-u*5)*.55);cc.multiplyScalar(.95+.05*Math.sin(a*9+u*30));if(u>.99)cc.lerp(new T.Color('#c9a070'),.6);col.push(cc.r,cc.g,cc.b);}}
 for(let r=0;r<RING;r++)for(let k=0;k<SEG;k++){const i=r*(SEG+1)+k,j=i+SEG+1;idx.push(i,j,i+1,i+1,j,j+1);}
 const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
 {const n=g.attributes.normal;for(let i=0;i<n.count;i++){const x=n.getX(i)*.5,y=n.getY(i)*.5+.6,z=n.getZ(i)*.5,l=Math.hypot(x,y,z);n.setXYZ(i,x/l,y/l,z/l);}}
@@ -517,10 +556,12 @@ const chapters=[
 {title:'The white<br><i>hour.</i>',line:'Light everywhere. Even shadows hide.',action:'Read the wind',pos:v(-2,0,34),yaw:Math.PI,pitch:.06,skyTop:'#d8e9ec',skyHor:'#fdf2da',fog:.0033,ink:'#4a2f14',veil:['#5a3c1440','#3a240cd8','#2a1a08ee'],sun:v(.1,.8,-.45),sunColor:'#fff4e0',sunI:3.4,hemiI:2.3,glowAmt:1.6,exp:1.45,glow:'#fff2d8',kind:'wind',wind:1.6},
 {title:'A ring<br><i>of green.</i>',line:'Deep water, rising where the land dips low.',action:'Watch for the sandfish',pos:v(40,0,20),yaw:.695,pitch:-.16,skyTop:'#9cc4e0',skyHor:'#f0e2ba',fog:.0020,ink:'#3f2c12',veil:['#2c2c1030','#22301cd8','#1a2410ee'],sun:v(-.6,.5,.3),sunColor:'#ffe6c0',sunI:2.4,hemiI:1.9,glowAmt:.7,exp:1.12,glow:'#ffc98a',kind:'sandfish',wind:.6},
 {title:'The river<br><i>of stars.</i>',line:'The cold returns. The sky fills.',action:'Meet the fennec',pos:v(-17,0,36),yaw:-.44,pitch:.18,skyTop:'#060b1c',skyHor:'#16233f',fog:.0009,ink:'#f3ead9',veil:['#04081440','#060a1ae0','#04060ef7'],sun:v(-.4,.72,-.5),sunColor:'#a8bcf0',sunI:1.3,hemiI:1.2,glowAmt:.5,exp:1.02,glow:'#5a76b8',kind:'fennec',wind:.3}];
-let chapter=0,yaw=2.75,pitch=.05,targetYaw=2.75,targetPitch=.05,night=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,elapsed=0,last=performance.now(),dragged=false,down=null,encountered=false,frames=0;
-let focusKind=null;const focusV=v(0,0,0);const shFocus=v(0,0,0);const frameKind=new URLSearchParams(location.search).get('frame');
+let chapter=0,yaw=2.75,pitch=.05,targetYaw=2.75,targetPitch=.05,night=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches||_dq.has('t'),elapsed=0,last=performance.now(),dragged=false,down=null,encountered=false,frames=0;
+let focusKind=null;const focusV=v(0,0,0);const shFocus=v(0,0,0);const frameKind=_dq.get('frame');
 if(new URLSearchParams(location.search).get('clean'))document.body.classList.add('clean');
-function groundY(p){p.y=dune(p.x,p.z)+2.6;return p;}chapters.forEach(c=>groundY(c.pos));chapters[2].pos.y+=2.2;camera.position.copy(chapters[0].pos);
+function groundY(p){p.y=dune(p.x,p.z)+2.6;return p;}chapters.forEach(c=>groundY(c.pos));window.__s={camera,chapters,skyU,sunlight,camels,caraC,meshHeight,dune,renderer,scene};
+if(dbgT!==null){const _c=chapters[0];yaw=targetYaw=_c.yaw;pitch=targetPitch=_c.pitch;camera.position.copy(_c.pos);
+  skyU.sunDir.value.copy(_c.sun).normalize();skyU.top.value.set(_c.skyTop);skyU.hor.value.set(_c.skyHor);skyU.glow.value.set(_c.glow);skyU.glowAmt.value=_c.glowAmt;renderer.toneMappingExposure=_c.exp;}chapters[2].pos.y+=2.2;camera.position.copy(chapters[0].pos);
 function pauseUI(){const b=$('#pause');b.setAttribute('aria-pressed',String(paused));b.setAttribute('aria-label',paused?'Resume ambient motion':'Pause ambient motion');}pauseUI();
 function changeChapter(n){yawVel=0;chapter=(n+4)%4;const c=chapters[chapter];
 const ca=elapsed*.03+.32,cx=caraC.x+Math.sin(ca)*caraR,cz=caraC.z+Math.cos(ca)*caraR;const subject=chapter===0||chapter===1?v(cx,meshHeight(cx,cz)+1.2,cz):chapter===2?oasisC.clone().add(v(0,innerWidth<900?-2.05:.35,0)):chapter===3?fennec.position.clone().add(v(0,.4,0)):null;
@@ -554,7 +595,8 @@ function seq(t,durs){let tot=0;for(const d of durs)tot+=d;let u=((t%tot)+tot)%to
 const easeU=u=>smoothU(Math.min(1,Math.max(0,u)));
 // attack-hold-release envelope over a phase's local 0..1
 const ahr=(u,a,r)=>u<a?easeU(u/a):u>1-r?easeU((1-u)/r):1;
-function animate(now){requestAnimationFrame(animate);if(document.hidden)return;const dt=Math.max(0,Math.min((now-last)/1000,.15));last=now;if(!paused&&!encountered)elapsed+=dt;const c=chapters[chapter];
+function animate(now){requestAnimationFrame(animate);if(document.hidden)return;const dt=Math.max(0,Math.min((now-last)/1000,.15));last=now;if(!paused&&!encountered)elapsed+=dt;
+  if(dbgT!==null)elapsed=dbgT;const c=chapters[chapter];
 const watching=frameKind||(encountered?focusKind:null);
 const watchAnimal=watching==='caravan'||watching==='camel'?camels[1]:watching==='sandfish'?skink:watching==='fennec'?fennec:watching==='dove'?perchedDoves[0]:watching==='viper'?viper:watching==='sandgrouse'?grouse[0]:watching==='scarab'?scarab:watching==='agama'?agama:null;
 if(watchAnimal){const ap=watchAnimal.position,FL={fennec:.55,sandfish:.3,dove:.2,caravan:-1.0,camel:-1.0,viper:.12,sandgrouse:.18,scarab:.06,agama:.15},FD={caravan:32,camel:32,fennec:3.4,sandfish:2.4,dove:1.9,viper:1.3,sandgrouse:1.6,scarab:.9,agama:1.3},FO={dove:.3,caravan:.5,camel:.5,viper:.8,sandgrouse:.5,scarab:1.0,agama:.6},lift=FL[watching]??.5,dist=FD[watching]??3,ry=watchAnimal.rotation.y;
@@ -698,10 +740,10 @@ document.addEventListener('focusout',e=>{if(!e.relatedTarget||!e.relatedTarget.c
 pinUI();applyChrome();retireSoon();
 // Gravel plain (reg): dense dark desert-varnish pebbles on a flat stretch near the route.
 {const geo=new T.IcosahedronGeometry(1,0);let s=7;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;};
-const cl=[];for(let c=0;c<26;c++){const a=rnd()*6.283,r=Math.sqrt(rnd())*30;cl.push([20+Math.cos(a)*r*1.3,-30+Math.sin(a)*r,1.5+rnd()*5]);}
-const tones=['#5a4432','#6a523d','#7e6347','#8a6e50','#9a8062'];
-for(let i=0;i<2600;i++){let x,z;if(rnd()<.8){const c=cl[Math.floor(rnd()*cl.length)],a=rnd()*6.283,r=Math.pow(rnd(),.7)*c[2];x=c[0]+Math.cos(a)*r*1.2;z=c[1]+Math.sin(a)*r;}else{const a=rnd()*6.283,r=Math.sqrt(rnd())*34;x=20+Math.cos(a)*r*1.3;z=-30+Math.sin(a)*r;}
-const k=.03+Math.pow(rnd(),3)*.15;
+const cl=[];for(let c=0;c<26;c++){const a=rnd()*6.283,r=Math.sqrt(rnd())*30;cl.push([20+Math.cos(a)*r,-30+Math.sin(a)*r,2.5+rnd()*9]);}
+const tones=['#8a6e50','#9a8062','#a98d6c','#b79b78','#c2a684'];
+for(let i=0;i<1300;i++){let x,z;if(rnd()<.8){const c=cl[Math.floor(rnd()*cl.length)],a=rnd()*6.283,r=Math.pow(rnd(),.7)*c[2];x=c[0]+Math.cos(a)*r;z=c[1]+Math.sin(a)*r;}else{const a=rnd()*6.283,r=Math.sqrt(rnd())*34;x=20+Math.cos(a)*r*1.3;z=-30+Math.sin(a)*r;}
+const k=.02+Math.pow(rnd(),3)*.085;
 stamp('rockgrav',geo,tones[Math.floor(rnd()*tones.length)],new T.Vector3(x,dune(x,z)+k*.25,z),new T.Vector3(k*(1+rnd()*1.2),k*(.4+rnd()*.3),k*(1+rnd()*1.2)),new T.Quaternion().setFromEuler(new T.Euler(0,rnd()*6.28,0)));}}
 
 // Wadi pebbles: pale cobbles on the channel floor, a few low dry shrubs on its banks.
