@@ -193,7 +193,7 @@ const pool=new T.Mesh(poolDisc(24,_PSEG,_PRS),new T.ShaderMaterial({
       float flatF=pow(1.0-max(V.y,0.0),4.0);
       vec3 Rv=reflect(-V,N);float up=clamp(Rv.y,0.0,1.0);
       vec3 skyC=mix(uSky,uTop,pow(up,0.55));
-      vec3 shallow=vec3(.33,.56,.48),deep=vec3(.032,.110,.135);
+      vec3 shallow=vec3(.23,.44,.39),deep=vec3(.032,.110,.135);
       float dep=vD*3.3333;/* aD is depth*0.30; deepest point in this pool is 0.94 */
       vec3 body=mix(shallow,deep,pow(clamp(dep/0.70,0.0,1.0),0.55));
       float far=smoothstep(0.20,1.0,vR);
@@ -210,7 +210,7 @@ const pool=new T.Mesh(poolDisc(24,_PSEG,_PRS),new T.ShaderMaterial({
       col+=vec3(1.0,.97,.88)*(spec*2.2+glint*0.8);
       vec3 nit=mix(vec3(.015,.045,.105),vec3(.16,.24,.40),fres*0.6+0.22);
       nit+=vec3(.65,.78,1.0)*spec*0.6;
-      float alpha=mix(0.14,1.0,smoothstep(0.0,0.18,dep));
+      float alpha=mix(0.22,1.0,smoothstep(0.0,0.20,dep));
       alpha=mix(alpha,1.0,night);
       gl_FragColor=vec4(mix(col,nit,night),alpha);
     }`
@@ -223,8 +223,8 @@ scene.add(pool);
   for(let k=0;k<=SEG;k++){
     const kk=k%SEG,a=kk/SEG*Math.PI*2,R=_PRS[kk];
     for(let j=0;j<8;j++){
-      const r=R+OFF[j],x=oasisC.x+Math.cos(a)*r,z=oasisC.z+Math.sin(a)*r;
-      P2.push(x,meshHeight(x,z)+0.05+0.010*j,z);A2.push(AL[j]);
+      const wL=Math.max(0,Math.cos(a-2.05)),sh=1-0.50*wL,off=OFF[j]*(OFF[j]>0?sh:1),r=R+off,x=oasisC.x+Math.cos(a)*r,z=oasisC.z+Math.sin(a)*r;
+      P2.push(x,meshHeight(x,z)+0.05+0.010*j,z);A2.push(AL[j]*(j>=6?1-0.45*wL:1));
     }
   }
   for(let k=0;k<SEG;k++){const b=k*8,b2=((k+1)%SEG)*8;
