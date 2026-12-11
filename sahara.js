@@ -130,40 +130,206 @@ stamp(['rock','rock2','rock3'][(j+k)%3],[rockGeo,rockGeo2,rockGeo3][(j+k)%3],(j+
 for(let i=0;i<90;i++){const a=range(0,6.28),r=range(24,150),x=Math.sin(a)*r,z=Math.cos(a)*r,s=range(.35,.8);for(let k=0;k<3;k++){stamp('shrub',shrubGeo,k?'#7d6b3f':'#6b5c33',v(x+range(-.4,.4),dune(x,z)+.3*s,z+range(-.4,.4)),v(s,s*range(.8,1.3),s),new T.Quaternion().setFromEuler(new T.Euler(range(-.3,.3),range(0,6),range(-.3,.3))));}}
 // The oasis: a pool, a ring of true date palms, tall grass.
 const oasisC=v(58,0,42);oasisC.y=dune(oasisC.x,oasisC.z);
-const rim=new T.Mesh(new T.CircleGeometry(10.4,44),new T.ShaderMaterial({uniforms:{},vertexShader:`varying vec2 u2;void main(){u2=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 u2;void main(){float d=length(u2-.5)*2.;vec3 wet=vec3(.36,.26,.15);vec3 sand=vec3(.87,.66,.42);float t=smoothstep(.8,1.,d);vec3 c=mix(wet,sand,smoothstep(.55,1.,t));gl_FragColor=vec4(mix(wet,sand,smoothstep(.6,1.,d)),1.);}`}));rim.rotation.x=-Math.PI/2;rim.position.copy(oasisC).add(v(0,.28,0));rim.receiveShadow=true;scene.add(rim);
-const pool=new T.Mesh(new T.CircleGeometry(8.5,40),new T.ShaderMaterial({transparent:true,uniforms:{time:{value:0},night:{value:0},ctr:{value:oasisC.clone()}},vertexShader:`varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 w;uniform float time;uniform float night;uniform vec3 ctr;void main(){float d=distance(w.xz,ctr.xz)/8.5;float q=sin(w.x*1.3+time*.9)*sin(w.z*1.6+time*.7);float c=pow(max(0.,q),3.);vec3 day=mix(vec3(.15,.36,.38),vec3(.55,.82,.74),c*.55+.2);day=mix(day,vec3(.72,.9,.84),smoothstep(.72,1.,d)*.4);float g=pow(max(0.,sin(w.x*6.5+time*1.7)*sin(w.z*5.7-time*1.3)),22.);day+=vec3(1.,.98,.88)*g*.28;vec3 nit=mix(vec3(.03,.06,.13),vec3(.25,.34,.52),c*.6);gl_FragColor=vec4(mix(day,nit,night),.96);}`}));
-pool.rotation.x=-Math.PI/2;pool.position.copy(oasisC).add(v(0,.35,0));scene.add(pool);
-// Date palms merged into one mesh: bent ringed trunks, arcing V-folded fronds, dead-frond skirts, date clusters.
-{const P=[],Cc=[],I=[];let vi=0;const tc=new T.Color(),tc2=new T.Color();
-const pushV=(p,c)=>{P.push(p.x,p.y,p.z);Cc.push(c.r,c.g,c.b);return vi++;};
-function addGeo(g,m4,color){const pa=g.attributes.position,nv=pa.count,base=vi,ve=new T.Vector3();tc.set(color);for(let i=0;i<nv;i++){ve.fromBufferAttribute(pa,i).applyMatrix4(m4);pushV(ve,tc);}const ia=g.index;if(ia)for(let i=0;i<ia.count;i++)I.push(base+ia.getX(i));else for(let i=0;i<nv;i++)I.push(base+i);}
-function frond(top,yaw0,e0,e1,L,w0,c0,c1){
-const S=9,dx=Math.cos(yaw0),dz=Math.sin(yaw0),px=-dz,pz=dx,rows=[];let cx=top.x,cy=top.y,cz=top.z;
-for(let s=0;s<=S;s++){const t=s/S,w=w0*(1-t*.85)*(s%2?0.8:1);
-tc.copy(c0).lerp(c1,t);tc2.copy(tc).multiplyScalar(.8);
-rows.push({L:pushV(v(cx+px*w,cy-w*.55,cz+pz*w),tc2),C:pushV(v(cx,cy+w*.3,cz),tc),R:pushV(v(cx-px*w,cy-w*.55,cz-pz*w),tc2)});
-const tt=t*t*(3-2*t),a=e0+(e1-e0)*tt,ds=L/S;
-cx+=dx*Math.cos(a)*ds;cy+=Math.sin(a)*ds;cz+=dz*Math.cos(a)*ds;}
-for(let s=0;s<S;s++){const A=rows[s],B=rows[s+1];I.push(A.L,B.L,A.C,B.L,B.C,A.C,A.C,B.C,A.R,B.C,B.R,A.R);}}
-function palm(x,z,h,leanA,leanAmt,sd){
-const rings=8,sides=6;let prev=null;
-for(let r=0;r<=rings;r++){const t=r/rings,cx=x+Math.cos(leanA)*leanAmt*t*t*h,cz=z+Math.sin(leanA)*leanAmt*t*t*h,y=t*h,rad=(.32-.17*t)*(1+.13*Math.sin(t*23+sd*7)),ring=[];
-for(let s=0;s<sides;s++){const a=s/sides*Math.PI*2;tc.setHSL(.07,.3,.24+.08*Math.sin(t*23+sd*7+s*1.7));ring.push(pushV(v(cx+Math.cos(a)*rad,y,cz+Math.sin(a)*rad),tc));}
-if(prev)for(let s=0;s<sides;s++){const s2=(s+1)%sides;I.push(prev[s],prev[s2],ring[s],prev[s2],ring[s2],ring[s]);}prev=ring;}
-const top=v(x+Math.cos(leanA)*leanAmt*h,h,z+Math.sin(leanA)*leanAmt*h),g0=new T.Color('#1e4d22'),g1=new T.Color('#7fae4a'),b0=new T.Color('#8a6a3c'),b1=new T.Color('#4a3418');
-const NF=22;
-for(let j=0;j<NF;j++){const yaw=j/NF*6.28+sd+range(-.12,.12),tier=j%3;
-if(tier===0)frond(top,yaw,1.15,.15,(2.6+.9*rand())*(h/5),.24,g0,g1);
-else if(tier===1)frond(top,yaw,.72,-.5,(2.8+1.0*rand())*(h/5),.26,g0,g1);
-else frond(top,yaw,.3,-1.25,(2.9+1.1*rand())*(h/5),.28,g0,g1);}
-for(let j=0;j<9;j++)frond(top,j/9*6.28+sd+.3,-.8,-2.2,1.5*(h/5),.18,b0,b1);
-if(rand()<.7){const m=new T.Matrix4();for(let d=0;d<7;d++){const a=range(0,6.28),rr=range(.1,.3);m.makeTranslation(top.x+Math.cos(a)*rr,top.y-range(.1,.55),top.z+Math.sin(a)*rr);addGeo(new T.OctahedronGeometry(.1,0),m,'#c8781e');}}}
-for(let i=0;i<12;i++){const a=i/12*6.28+range(-.2,.2),r=range(10.5,14.5),x=oasisC.x+Math.sin(a)*r,z=oasisC.z+Math.cos(a)*r;
-palm(x,z,range(4.6,6.4),range(0,6.28),range(.06,.16),range(0,6.28));}
-palm(52,38,6.2,Math.atan2(42-38,58-52),.22,3.3);
-palm(64,47,5.6,Math.atan2(42-47,58-64)+.3,.18,1.7);
-const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(new Float32Array(P),3));pg.setAttribute('color',new T.BufferAttribute(new Float32Array(Cc),3));pg.setIndex(I);pg.computeVertexNormals();
-const palms=new T.Mesh(pg,new T.MeshStandardMaterial({vertexColors:true,roughness:.9,side:T.DoubleSide}));palms.castShadow=true;scene.add(palms);}
+/* ---- pool: organic shoreline, wet rim, depth gradient, ripple-following light ---- */
+const _s0=seed;
+let _ps=987654321;const rr=(a,b)=>{_ps=(_ps*16807)%2147483647;return a+(_ps/2147483647)*(b-a);};
+const poolShape=a=>1+0.13*Math.sin(a*3.1+0.6)+0.07*Math.sin(a*5.7-1.2)+0.045*Math.sin(a*9.3+2.4)+0.03*Math.sin(a*15.0-0.8);
+function poolDisc(scale,rings,seg){
+  const P=[],A=[],R=[],I=[];
+  P.push(0,0,0);A.push(0);R.push(0);
+  for(let r=1;r<=rings;r++){const f=r/rings;
+    for(let k=0;k<seg;k++){const a=k/seg*Math.PI*2,rad=8.5*scale*poolShape(a)*f;
+      P.push(Math.cos(a)*rad,0,Math.sin(a)*rad);A.push(a);R.push(f);}}
+  for(let k=0;k<seg;k++)I.push(0,1+(k+1)%seg,1+k);
+  for(let r=1;r<rings;r++){const b0=1+(r-1)*seg,b1=1+r*seg;
+    for(let k=0;k<seg;k++){const k2=(k+1)%seg;I.push(b0+k,b1+k2,b0+k2,b0+k,b1+k,b1+k2);}}
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(P,3));
+  g.setAttribute('aA',new T.Float32BufferAttribute(A,1));
+  g.setAttribute('aR',new T.Float32BufferAttribute(R,1));
+  g.setIndex(I);g.computeVertexNormals();return g;
+}
+const waterY=oasisC.y+0.44;
+const rimG=(()=>{
+  const RINGS=16,SEG=88,OUT=17,P=[],I=[];
+  P.push(oasisC.x,dune(oasisC.x,oasisC.z)+0.04,oasisC.z);
+  for(let r=1;r<=RINGS;r++){const f=r/RINGS;
+    for(let k=0;k<SEG;k++){const a=k/SEG*Math.PI*2,rad=OUT*f*poolShape(a);
+      const x=oasisC.x+Math.cos(a)*rad,z=oasisC.z+Math.sin(a)*rad;
+      P.push(x,dune(x,z)+0.04,z);}}
+  for(let k=0;k<SEG;k++)I.push(0,1+(k+1)%SEG,1+k);
+  for(let r=1;r<RINGS;r++){const b0=1+(r-1)*SEG,b1=1+r*SEG;
+    for(let k=0;k<SEG;k++){const k2=(k+1)%SEG;I.push(b0+k,b1+k2,b0+k2,b0+k,b1+k,b1+k2);}}
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(P,3));
+  g.setIndex(I);g.computeVertexNormals();return g;
+})();
+const rim=new T.Mesh(rimG,new T.ShaderMaterial({
+  side:T.DoubleSide,
+  uniforms:{waterY:{value:waterY}},
+  vertexShader:'uniform float waterY;varying float vH;varying vec3 vW;void main(){vH=position.y-waterY;vW=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying float vH;varying vec3 vW;
+    void main(){
+      float m=sin(vW.x*0.9+1.3)*0.5+sin(vW.z*1.4-0.7)*0.3+sin(vW.x*2.7+vW.z*1.9)*0.16;
+      float h=vH+m*0.10;
+      float wet=exp(-pow(h/0.20,2.0));
+      float damp=smoothstep(1.75,0.22,h);
+      vec3 cw=vec3(.185,.128,.078),cd=vec3(.475,.348,.218),cs=vec3(.795,.578,.360);
+      vec3 c=mix(cs,cd,damp);
+      c=mix(c,cw,wet*0.60);
+      c*=0.97+0.03*sin(vW.x*3.1+vW.z*2.3);
+      gl_FragColor=vec4(c,1.);
+    }`
+}));
+rim.position.set(0,0,0);
+rim.receiveShadow=true;scene.add(rim);
+const pool=new T.Mesh(poolDisc(1.75,14,96),new T.ShaderMaterial({
+  side:T.DoubleSide,
+  uniforms:{time:{value:0},night:{value:0},ctr:{value:oasisC.clone()},uSun:skyU.sunDir,uSky:skyU.hor,uTop:skyU.top},
+  vertexShader:'varying vec3 w;varying float vR;attribute float aR;void main(){vR=aR;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 w;varying float vR;
+    uniform float time,night;uniform vec3 uSun,uSky,uTop,ctr;
+    float h(vec2 p){return sin(p.x*1.7+p.y*0.6)+0.5*sin(p.x*-0.9+p.y*2.1)+0.25*sin(p.x*3.3+p.y*2.9)+0.12*sin(p.x*5.7-p.y*4.3);}
+    void main(){
+      vec2 p=w.xz;float t=time;float e=0.10;
+      vec2 o=vec2(t*0.32,-t*0.21);
+      float n0=h(p*0.85+o);
+      float nx=h((p+vec2(e,0.))*0.85+o)-n0;
+      float nz=h((p+vec2(0.,e))*0.85+o)-n0;
+      vec3 N=normalize(vec3(-nx*1.9,1.0,-nz*1.9));
+      vec3 V=normalize(cameraPosition-w);
+      vec3 Hv=normalize(normalize(uSun)+V);
+      float spec=pow(max(dot(N,Hv),0.0),140.0);
+      float spec2=pow(max(dot(N,Hv),0.0),18.0);
+      float fres=pow(1.0-max(dot(N,V),0.0),3.0);
+      vec3 deep=vec3(.048,.150,.160),shallow=vec3(.44,.72,.65);
+      vec3 col=mix(deep,shallow,pow(vR,2.3)*0.86+0.03);
+      col=mix(col,vec3(.56,.78,.70),smoothstep(.90,1.0,vR)*0.55);
+      col*=mix(0.55,1.0,smoothstep(0.0,0.10,1.0-vR));
+      float ang=atan(w.z-ctr.z,w.x-ctr.x);
+      float refl=pow(0.5+0.5*sin(ang*7.0+0.9),2.0)*smoothstep(0.30,1.0,vR)*(0.55+0.25*sin(ang*2.0-0.4));
+      col=mix(col,vec3(.075,.145,.105),clamp(refl,0.0,1.0)*0.16);
+      col=mix(col,mix(uSky,uTop,0.35)*0.88,fres*0.38);
+      col+=vec3(1.0,.97,.86)*spec*1.6;
+      col+=vec3(.95,.99,.94)*spec2*0.10;
+      vec3 nit=mix(vec3(.015,.045,.105),vec3(.16,.24,.40),pow(vR,1.4)*0.5+fres*0.55);
+      nit+=vec3(.65,.78,1.0)*spec*0.55;
+      gl_FragColor=vec4(mix(col,nit,night),1.);
+    }`
+}));
+pool.position.set(oasisC.x,waterY,oasisC.z);
+scene.add(pool);
+/* ---- palms: a crowd, not a chorus line ---- */
+{
+  const P=[],Cc=[],I=[];let vi=0;
+  const tc=new T.Color(),tc2=new T.Color();
+  const pushV=(p,c)=>{P.push(p.x,p.y,p.z);Cc.push(c.r,c.g,c.b);return vi++;};
+  function addGeo(g,m4,color){const pa=g.attributes.position,nv=pa.count,base=vi,ve=new T.Vector3();
+    tc.set(color);for(let i=0;i<nv;i++){ve.fromBufferAttribute(pa,i).applyMatrix4(m4);pushV(ve,tc);}
+    const ia=g.index;if(ia)for(let i=0;i<ia.count;i++)I.push(base+ia.getX(i));else for(let i=0;i<nv;i++)I.push(base+i);}
+  function frond(top,yaw0,e0,e1,L,w0,c0,c1,twist){
+    const S=16,dx=Math.cos(yaw0),dz=Math.sin(yaw0),px=-dz,pz=dx,rows=[];
+    let cx=top.x,cy=top.y,cz=top.z;
+    for(let s=0;s<=S;s++){
+      const t=s/S,leaf=(s%2?0.52:1.0)*(0.9+0.1*Math.sin(s*2.1+twist));
+      const w=w0*(1-t*0.88)*leaf;
+      tc.copy(c0).lerp(c1,t*0.92+0.04*Math.sin(s*1.7+twist));
+      tc2.copy(tc).multiplyScalar(0.74);
+      rows.push({L:pushV(v(cx+px*w,cy-w*0.62,cz+pz*w),tc2),C:pushV(v(cx,cy+w*0.26,cz),tc),R:pushV(v(cx-px*w,cy-w*0.62,cz-pz*w),tc2)});
+      const tt=t*t*(3-2*t),a=e0+(e1-e0)*tt,ds=L/S;
+      cx+=dx*Math.cos(a)*ds;cy+=Math.sin(a)*ds;cz+=dz*Math.cos(a)*ds;
+    }
+    for(let s=0;s<S;s++){const A=rows[s],B=rows[s+1];
+      I.push(A.L,B.L,A.C,B.L,B.C,A.C,A.C,B.C,A.R,B.C,B.R,A.R);}
+  }
+  function palm(x,z,h,leanA,leanAmt,sd){
+    const rings=11,sides=7,rsc=0.82+0.42*((sd*13.7)%1),bend=0.5+((sd*7.3)%1);
+    let prev=null;
+    for(let r=0;r<=rings;r++){
+      const t=r/rings;
+      const cx=x+Math.cos(leanA)*leanAmt*t*t*h+Math.cos(leanA+1.57)*Math.sin(t*3.14)*0.12*bend*h*0.06;
+      const cz=z+Math.sin(leanA)*leanAmt*t*t*h+Math.sin(leanA+1.57)*Math.sin(t*3.14)*0.12*bend*h*0.06;
+      const y=t*h;
+      const rad=(0.31-0.155*t)*rsc*(1+0.11*Math.sin(t*rings*2.6+sd*7))*(1+0.06*Math.sin(t*rings*0.9+sd*3));
+      const ring=[];
+      for(let s=0;s<sides;s++){
+        const a=(s/sides)*Math.PI*2;
+        const shade=0.20+0.09*Math.sin(t*rings*2.6+sd*7)+0.05*Math.sin(a*3+sd);
+        tc.setHSL(0.075,0.26,shade);
+        ring.push(pushV(v(cx+Math.cos(a)*rad,y,cz+Math.sin(a)*rad),tc));
+      }
+      if(prev)for(let s=0;s<sides;s++){const s2=(s+1)%sides;
+        I.push(prev[s],prev[s2],ring[s],prev[s2],ring[s2],ring[s]);}
+      prev=ring;
+    }
+    const tx=x+Math.cos(leanA)*leanAmt*h,tz=z+Math.sin(leanA)*leanAmt*h;
+    const top=v(tx,h,tz);
+    const dry=((sd*5.1)%1)<0.28;
+    const hue=dry?0.115:0.205+0.075*((sd*3.7)%1);
+    const sat=dry?0.40:0.34+0.22*((sd*9.1)%1);
+    const lig=0.072+0.075*((sd*2.3)%1);
+    const g0=new T.Color().setHSL(hue,sat*1.15,lig),g1=new T.Color().setHSL(hue+0.02,sat,lig+0.115);
+    const b0=new T.Color('#8a6a3c'),b1=new T.Color('#4a3418');
+    const NF=26+Math.floor(((sd*17.3)%1)*14);
+    const dscale=0.8+0.5*((sd*11.9)%1);
+    for(let j=0;j<NF;j++){
+      const yaw=(j/NF)*6.28+sd+rr(-0.14,0.14),tier=j%3;
+      const L0=(2.7+1.1*((sd+j*0.37)%1))*Math.pow(h/5.2,0.9)*dscale;
+      const w0=0.33+0.13*((sd+j*0.61)%1);
+      if(tier===0)frond(top,yaw,1.30+0.25*dscale,0.02-0.30*dscale,L0*1.02,w0,g0,g1,sd+j);
+      else if(tier===1)frond(top,yaw,0.62+0.22*dscale,-0.45-0.35*dscale,L0*1.10,w0*1.05,g0,g1,sd+j);
+      else frond(top,yaw,0.26+0.16*dscale,-1.15-0.45*dscale,L0*1.16,w0*1.1,g0,g1,sd+j);
+    }
+    const skirt=Math.floor(((sd*4.4)%1)*12);
+    for(let j=0;j<skirt;j++)
+      frond(top,(j/Math.max(1,skirt))*6.28+sd+0.3,-0.75-0.3*((sd*6.1)%1),-2.05-0.5*((sd*2.9)%1),(1.15+0.7*((sd*8.3)%1))*(h/5.2),0.16+0.05*((sd*3.3)%1),b0,b1,sd+j);
+    if(((sd*7.7)%1)<0.45){
+      const m=new T.Matrix4();
+      for(let d=0;d<7;d++){const a=rr(0,6.28),r2=rr(0.1,0.3);
+        m.makeTranslation(top.x+Math.cos(a)*r2,top.y-rr(0.1,0.55),top.z+Math.sin(a)*r2);
+        addGeo(new T.OctahedronGeometry(0.09,0),m,'#c8781e');}
+    }
+  }
+  const spots=[];
+  for(let i=0;i<12;i++){
+    const a=(i/12)*6.28+rr(-0.22,0.22),r=rr(9.6,15.2);
+    spots.push([oasisC.x+Math.sin(a)*r,oasisC.z+Math.cos(a)*r,a]);
+  }
+  spots.push([52,38,0],[64,47,0.4]);
+  for(const [x,z,a] of spots){
+    const h=rr(4.2,7.6),leanA=a+rr(-0.9,0.9),leanAmt=rr(0.03,0.30),sd=rr(0,6.28);
+    palm(x,z,h,leanA,leanAmt,sd);
+  }
+  const pg=new T.BufferGeometry();
+  pg.setAttribute('position',new T.BufferAttribute(new Float32Array(P),3));
+  pg.setAttribute('color',new T.BufferAttribute(new Float32Array(Cc),3));
+  pg.setIndex(I);pg.computeVertexNormals();
+  const palms=new T.Mesh(pg,new T.MeshStandardMaterial({vertexColors:true,roughness:0.88,side:T.DoubleSide}));
+  palms.castShadow=true;palms.receiveShadow=true;scene.add(palms);
+  /* contact shadow: soft dark patch where each trunk meets the sand */
+  {
+    const CP=[],CA=[],CI=[];let cv=0;
+    for(const [x,z] of spots){
+      const R=1.05+0.6*(((x*7.1+z*3.3)%1)+1)%1,seg=18,gy=dune(x,z)+0.05;
+      CP.push(x,gy,z);CA.push(0.30);
+      for(let k=0;k<=seg;k++){
+        const a=(k/seg)*Math.PI*2;
+        CP.push(x+Math.cos(a)*R,gy,z+Math.sin(a)*R);CA.push(0.0);
+      }
+      for(let k=0;k<seg;k++)CI.push(0,1+(k+1)%(seg+1),1+k);
+      cv+=seg+2;
+    }
+    const cg=new T.BufferGeometry();
+    cg.setAttribute('position',new T.Float32BufferAttribute(CP,3));
+    cg.setAttribute('aA',new T.Float32BufferAttribute(CA,1));
+    cg.setIndex(CI);cg.computeVertexNormals();
+    const cs=new T.Mesh(cg,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+      vertexShader:'attribute float aA;varying float vA;void main(){vA=aA;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'varying float vA;void main(){gl_FragColor=vec4(0.30,0.19,0.10,vA);}'}));
+    cs.renderOrder=1;scene.add(cs);
+  }
+}
+seed=_s0;
 const grassTufts=new T.InstancedMesh(new T.ConeGeometry(.09,1.1,3),new T.MeshStandardMaterial({color:'#ffffff',roughness:.8,emissive:'#33471e',emissiveIntensity:.5,flatShading:true}),700);grassTufts.count=700;
 {const gc=new T.Color(),gdry=new T.Color('#a8a452'),gwet=new T.Color('#5d8a38');
 for(let i=0;i<700;i++){const a=range(0,6.28),r=8.7+Math.pow(rand(),1.35)*6.4,x=oasisC.x+Math.sin(a)*r,z=oasisC.z+Math.cos(a)*r;dummy.position.set(x,dune(x,z)+.3,z);dummy.scale.set(range(.5,1.1),range(.6,1.5),range(.5,1.1));dummy.rotation.set(range(-.2,.2),range(0,6.28),range(-.2,.2));dummy.updateMatrix();grassTufts.setMatrixAt(i,dummy.matrix);gc.copy(gwet).lerp(gdry,T.MathUtils.clamp((r-9.5)/5,0,1)*range(.3,1));grassTufts.setColorAt(i,gc);}}
