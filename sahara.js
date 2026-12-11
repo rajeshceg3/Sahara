@@ -151,7 +151,7 @@ function poolDisc(rings,seg,RS){
   const P=[],A=[],R=[],I=[],D=[];
   const dep=(x,z)=>Math.max(0,Math.min(1,(waterY-dune(x,z))*0.30));
   P.push(0,0,0);A.push(0);R.push(0);D.push(dep(oasisC.x,oasisC.z));
-  for(let r=1;r<=rings;r++){const f=r/rings;
+  for(let r=1;r<=rings;r++){const f=1-Math.pow(1-r/rings,2.4);/* pack rings at the shoreline */
     for(let k=0;k<seg;k++){const a=k/seg*Math.PI*2,rad=RS[k]*f;
       P.push(Math.cos(a)*rad,0,Math.sin(a)*rad);A.push(a);R.push(f);
       D.push(dep(oasisC.x+Math.cos(a)*rad,oasisC.z+Math.sin(a)*rad));}}
@@ -169,7 +169,7 @@ const _NT=384,_TBL=(()=>{const t=[];for(let k=0;k<_NT;k++)t.push(shoreR(k/_NT*6.
 const _TMAX=_TBL.reduce((m,v2)=>Math.max(m,v2),0);
 const _PSEG=Math.min(480,Math.max(192,Math.ceil(6.28319*_TMAX*1.05/0.22)));
 const _PRS=(()=>{const A2=[];for(let k=0;k<_PSEG;k++){const u=k/_PSEG*_NT,i0=Math.floor(u),f=u-i0;A2.push((_TBL[i0%_NT]*(1-f)+_TBL[(i0+1)%_NT]*f)*1.05);}return A2;})();
-const pool=new T.Mesh(poolDisc(16,_PSEG,_PRS),new T.ShaderMaterial({
+const pool=new T.Mesh(poolDisc(24,_PSEG,_PRS),new T.ShaderMaterial({
   side:T.DoubleSide,transparent:true,
   uniforms:{time:{value:0},night:{value:0},ctr:{value:oasisC.clone()},uSun:skyU.sunDir,uSky:skyU.hor,uTop:skyU.top},
   vertexShader:'varying vec3 w;varying float vR;varying float vD;attribute float aR;attribute float aD;void main(){vR=aR;vD=aD;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -194,7 +194,8 @@ const pool=new T.Mesh(poolDisc(16,_PSEG,_PRS),new T.ShaderMaterial({
       vec3 Rv=reflect(-V,N);float up=clamp(Rv.y,0.0,1.0);
       vec3 skyC=mix(uSky,uTop,pow(up,0.55));
       vec3 shallow=vec3(.33,.56,.48),deep=vec3(.032,.110,.135);
-      vec3 body=mix(shallow,deep,pow(clamp(vD,0.0,1.0),0.42));
+      float dep=vD*3.3333;/* aD is depth*0.30; deepest point in this pool is 0.94 */
+      vec3 body=mix(shallow,deep,pow(clamp(dep/0.70,0.0,1.0),0.55));
       float far=smoothstep(0.20,1.0,vR);
       float big=0.5+0.5*sin(dot(p,vec2(0.313,0.221))*0.85+t*0.06);
       float graze=pow(1.0-max(V.y,0.0),2.2);
@@ -209,7 +210,7 @@ const pool=new T.Mesh(poolDisc(16,_PSEG,_PRS),new T.ShaderMaterial({
       col+=vec3(1.0,.97,.88)*(spec*2.2+glint*0.8);
       vec3 nit=mix(vec3(.015,.045,.105),vec3(.16,.24,.40),fres*0.6+0.22);
       nit+=vec3(.65,.78,1.0)*spec*0.6;
-      float alpha=mix(0.18,1.0,smoothstep(0.0,0.16,vD));
+      float alpha=mix(0.14,1.0,smoothstep(0.0,0.18,dep));
       alpha=mix(alpha,1.0,night);
       gl_FragColor=vec4(mix(col,nit,night),alpha);
     }`
@@ -218,16 +219,16 @@ pool.position.set(oasisC.x,waterY,oasisC.z);
 scene.add(pool);
 /* ---- wet shore: a damp band on the sand itself, following the waterline ---- */
 {
-  const SEG=_PSEG,P2=[],A2=[],I2=[],OFF=[0.0,0.34,0.95,2.90],AL=[0.86,0.52,0.24,0.0];
+  const SEG=_PSEG,P2=[],A2=[],I2=[],OFF=[-2.20,-1.20,-0.50,0.0,0.35,0.90,1.70,2.90],AL=[0.26,0.40,0.58,0.80,0.86,0.60,0.28,0.0];
   for(let k=0;k<=SEG;k++){
     const kk=k%SEG,a=kk/SEG*Math.PI*2,R=_PRS[kk];
-    for(let j=0;j<4;j++){
+    for(let j=0;j<8;j++){
       const r=R+OFF[j],x=oasisC.x+Math.cos(a)*r,z=oasisC.z+Math.sin(a)*r;
-      P2.push(x,meshHeight(x,z)+0.055+0.012*j,z);A2.push(AL[j]);
+      P2.push(x,meshHeight(x,z)+0.05+0.010*j,z);A2.push(AL[j]);
     }
   }
-  for(let k=0;k<SEG;k++){const b=k*4,b2=((k+1)%SEG)*4;
-    for(let j=0;j<3;j++)I2.push(b+j,b2+j,b2+j+1,b+j,b2+j+1,b+j+1);}
+  for(let k=0;k<SEG;k++){const b=k*8,b2=((k+1)%SEG)*8;
+    for(let j=0;j<7;j++)I2.push(b+j,b2+j,b2+j+1,b+j,b2+j+1,b+j+1);}
   const g2=new T.BufferGeometry();
   g2.setAttribute('position',new T.Float32BufferAttribute(P2,3));
   g2.setAttribute('aA',new T.Float32BufferAttribute(A2,1));
