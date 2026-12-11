@@ -33,6 +33,7 @@ h+=.35*Math.sin(x*.35+Math.sin(z*.3))*Math.sin(z*.31);
 h+=16*Math.exp(-((z+128)*(z+128))/(2*45*45))*(.75+.25*Math.sin(x*.012));
 const dx=dx0,dz=dz0;h-=6*Math.exp(-(dx*dx+dz*dz)/(2*20*20));
 {const [wd,wu]=wadiD(x,z);h-=0*Math.exp(-(wd*wd)/(2*5*5))*Math.exp(-Math.pow(wu/40,4));}
+{const _r=Math.hypot(dx0,dz0);if(_r<34){const _m=Math.min(1,Math.max(0,(_r-5)/9))*(1-Math.min(1,Math.max(0,(_r-20)/14)));h+=_m*(0.62*Math.sin(dx0*0.26+1.7)*Math.sin(dz0*0.23-0.5)+0.34*Math.sin(dx0*0.15-1.1)*Math.cos(dz0*0.19+0.8));}}
 return h;}
 function meshHeight(x,z){
 const CS=760/320,gx=(x+380)/CS,gz=(z+380)/CS;
