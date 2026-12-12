@@ -551,6 +551,12 @@ y-=.10*Math.exp(-(((x+.25)/.6)**2))*Math.max(0,-y+.2);
 z*=1-.17*Math.exp(-(((x+1.0)/.35)**2));
 p.setXYZ(i,x,y+1.55,z);}
 geo.computeVertexNormals();return paint(geo,coat);}
+function weaveTex(){const N=256,cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d');
+x.fillStyle='#808080';x.fillRect(0,0,N,N);
+for(let i=0;i<N;i+=4){const v=Math.sin(i*.7)*12;x.strokeStyle='rgba('+(128+v|0)+','+(128+v|0)+','+(128+v|0)+',.55)';x.lineWidth=2;x.beginPath();x.moveTo(i,0);x.lineTo(i,N);x.stroke();}
+for(let j=0;j<N;j+=4){const v=Math.cos(j*.9)*12;x.strokeStyle='rgba('+(128+v|0)+','+(128+v|0)+','+(128+v|0)+',.38)';x.lineWidth=1.5;x.beginPath();x.moveTo(0,j);x.lineTo(N,j);x.stroke();}
+for(let k=0;k<2600;k++){const g2=128+(rand()-.5)*80|0;x.fillStyle='rgba('+g2+','+g2+','+g2+',.5)';x.fillRect(rand()*N,rand()*N,2,2);}
+const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(5,3);return t;}
 function makeCamel(blanket){const g=new T.Group();
 const neck=paint(taperTube([v(.55,1.46,0),v(.92,1.58,0),v(1.06,1.92,0),v(1.22,2.18,0),v(1.42,2.34,0)],t=>.03+.30*(1-t)+.02*Math.sin(t*9),9),coat);
 const mane=paint(taperTube([v(.86,1.82,0),v(1.06,2.00,0),v(1.20,2.34,0),v(1.50,2.56,0)],t=>.03*(1-t*.6),7),function(q,c){c.set(C_WOOL);});
@@ -591,7 +597,7 @@ const low=mergeParts([
 {geo:new T.SphereGeometry(1,8,6),m:M4(front?.05:.03,-.57,0,.095,.085,.09),c:'#b08c5c'},{geo:new T.SphereGeometry(1,8,6),m:M4(front?.07:.05,-.625,0,.20,.06,.15),c:C_LEG},
 {geo:new T.SphereGeometry(1,6,5),m:M4(front?.13:.11,-.63,.034,.05,.034,.034),c:'#a8855c'},
 {geo:new T.SphereGeometry(1,6,5),m:M4(front?.13:.11,-.63,-.034,.05,.034,.034),c:'#a8855c'}]);
-const lowMesh=new T.Mesh(low,camelMatGlobal);lowMesh.castShadow=true;kneeG.add(lowMesh);legG.add(kneeG);g.add(legG);return{legG,kneeG};}
+const lowMesh=new T.Mesh(low,camelMatGlobal);lowMesh.castShadow=true;kneeG.add(lowMesh);legG.add(kneeG);g.add(legG);const foot=new T.Object3D();foot.position.set(front?.13:.11,-.635,0);kneeG.add(foot);return{legG,kneeG,foot};}
 const chestPad=mesh(new T.SphereGeometry(1,10,8),creatureMat(.95),v(.50,1.12,0),v(.20,.10,.17),g);paint(chestPad.geometry,(q,c)=>c.set('#8a6444'));
 const legs=[leg(true,1),leg(true,-1),leg(false,1),leg(false,-1)];
 // Tail with dark tuft.
@@ -602,16 +608,24 @@ const tailGeo=mergeParts([
 const tailMesh=new T.Mesh(tailGeo,camelMatGlobal);tailMesh.castShadow=true;tailG.add(tailMesh);g.add(tailG);
 // Woven blanket with tassel hem, girth rope and saddle roll.
 const bcol=new T.Color(blanket);
-const shell=new T.CylinderGeometry(.72,.88,.78,14,1,true,-Math.PI*.30,Math.PI*.60);shell.rotateZ(Math.PI/2);
+const shell=new T.CylinderGeometry(.72,.88,.78,30,3,true,-Math.PI*.36,Math.PI*.72);shell.rotateZ(Math.PI/2);
 const blanketParts=[{geo:paint(shell,(q,c)=>{c.copy(bcol);if(Math.abs(q.z)>.30)c.multiplyScalar(.8);const stripe=Math.floor((q.x+.5)*9);if(stripe%3===0)c.multiplyScalar(.82);if(stripe%3===1)c.lerp(new T.Color('#e8d9b0'),.30);}),m:M4(-.50,1.80,0,1,.55,1.02,0,0,-.10),c:null},
 {geo:new T.TorusGeometry(.60,.016,5,20),m:M4(-.48,1.52,0,1,.9,1,0,0,0),c:'#4a3018'},
 {geo:new T.CylinderGeometry(.06,.06,.44,7),m:M4(-.50,2.12,0,1,1,1,Math.PI/2,0,0),c:new T.Color(blanket).multiplyScalar(.7).getStyle()}];
 for(let k=0;k<7;k++){const bx=-.50-.33+k*.11;for(const s of[-1,1])blanketParts.push({geo:new T.ConeGeometry(.02,.075,4),m:M4(bx,1.14,s*.60,1,1,1,Math.PI),c:'#d9c49a'});}
-const blanketMesh=new T.Mesh(mergeParts(blanketParts),new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide}));blanketMesh.castShadow=true;g.add(blanketMesh);
-g.scale.setScalar(.9);g.userData.kind='caravan';g.userData.legs=legs;g.userData.head=headG;g.userData.tail=tailG;return g;}
+const blanketMesh=new T.Mesh(mergeParts(blanketParts),new T.MeshStandardMaterial({vertexColors:true,roughness:.93,side:T.DoubleSide,bumpMap:weaveTex(),bumpScale:.45}));blanketMesh.castShadow=true;g.add(blanketMesh);
+g.scale.setScalar(.9);g.userData.kind='caravan';g.userData.legs=legs;g.userData.feet=legs.map(l=>l.foot);g.userData.head=headG;g.userData.tail=tailG;return g;}
 const camelMatGlobal=creatureMat(.9,furTex('#7a5636',.16,2600));
-const camels=[];const blankets=['#96543e','#5f7f95','#a8843a','#7a6488'];
+const camels=[];const blankets=['#33406b','#8a3a2e','#a5762c','#ab9a7d'];
 for(let i=0;i<4;i++){const c=makeCamel(blankets[i]);c.scale.multiplyScalar(range(1.0,1.15));scene.add(c);camels.push(c);animals.push(c);}
+const contactTex=radTex(1,.30),contactGeo=new T.PlaneGeometry(1,1);contactGeo.rotateX(-Math.PI/2);
+const contacts=[];
+for(const g of camels){
+  for(let f=0;f<4;f++){const m=new T.Mesh(contactGeo,new T.MeshBasicMaterial({color:0x241708,transparent:true,opacity:.5,depthWrite:false,alphaMap:contactTex}));m.renderOrder=2;m.userData.s=.40;scene.add(m);contacts.push({m,g,foot:g.userData.feet[f]});}
+  const bm=new T.Mesh(contactGeo,new T.MeshBasicMaterial({color:0x241708,transparent:true,opacity:.26,depthWrite:false,alphaMap:contactTex}));bm.renderOrder=2;bm.userData.s=1.0;scene.add(bm);contacts.push({m:bm,g,foot:null});
+}
+const _up=new T.Vector3(0,1,0),_n=new T.Vector3(),_fp=new T.Vector3(),_gy=meshHeight;
+function contactAt(m,x,z,near){const e=.7;const hx=(_gy(x+e,z)-_gy(x-e,z))/(2*e),hz=(_gy(x,z+e)-_gy(x,z-e))/(2*e);_n.set(-hx,1,-hz).normalize();m.quaternion.setFromUnitVectors(_up,_n);m.position.set(x,_gy(x,z)+.035,z);}
 const caraC=v(20,0,-30),caraR=14;
 // Lead ropes between consecutive camels, recomputed each frame with a natural sag.
 const ROPES=3,ROPE_RINGS=9,ROPE_SIDES=5,ropes=[];
@@ -912,6 +926,13 @@ const lgs=g.userData.legs;for(let l=0;l<4;l++){const side=l%2===0?1:-1;const lp=
 lgs[l].legG.rotation.x=Math.sin(lp)*.30;lgs[l].kneeG.rotation.x=-.62*Math.max(0,Math.sin(lp-.8));}
 g.userData.head.rotation.z=-.45+Math.sin(ph+.6)*.05;g.userData.head.rotation.y=Math.sin(elapsed*.21+i*2.1)*.06;
 g.userData.tail.rotation.x=Math.sin(elapsed*.9+i*2)*.28;g.userData.tail.rotation.z=Math.sin(elapsed*.53+i)*.12;}
+for(const c of contacts){const g=c.g;
+  if(c.foot){c.foot.getWorldPosition(_fp);const gy=_gy(_fp.x,_fp.z);const h=Math.max(0,_fp.y-gy);const k=Math.max(0,1-h*2.6);
+    contactAt(c.m,_fp.x,_fp.z);const sc=c.m.userData.s*(.62+.5*k);c.m.scale.set(sc,1,sc);c.m.userData.o=.52*k;}
+  else{contactAt(c.m,g.position.x,g.position.z);c.m.scale.set(1.9*c.m.userData.s,1,1.05*c.m.userData.s);c.m.userData.o=.24;}
+  const d=camera.position.distanceTo(c.m.position);
+  c.m.visible=d<58;
+  c.m.material.opacity=c.m.userData.o*Math.max(0,Math.min(1,(58-d)/26));}
 for(let i=0;i<ROPES;i++){camels[i+1].userData.head.getWorldPosition(_ra);camels[i].userData.tail.getWorldPosition(_rb);_rb.y+=.4;ropeUpdate(ropes[i],_rb,_ra,.5);}
 {const sa=elapsed*.35,sx2=skinkC.x+Math.sin(sa)*3.2,sz2=skinkC.z+Math.cos(sa)*2.2;
 const hdX=Math.cos(sa)*3.2,hdZ=-Math.sin(sa)*2.2;
