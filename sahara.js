@@ -18,12 +18,13 @@ scene.add(sunlight);scene.add(sunlight.target);
 let seed=311;const rand=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646},range=(a,b)=>a+(b-a)*rand();
 const mat=(color,roughness=.92,flat=true)=>new T.MeshStandardMaterial({color,roughness,flatShading:flat});
 // Sky dome: vertical gradient plus a sun-side glow, lerped per chapter.
-const skyU={top:{value:new T.Color('#8fb4d6')},hor:{value:new T.Color('#f7c489')},sunDir:{value:new T.Vector3(.92,.14,.22)},glow:{value:new T.Color('#ffb36b')},glowAmt:{value:1.1},sunLang:{value:1},night:{value:0}};
-const skyDome=new T.Mesh(new T.SphereGeometry(980,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:skyU,vertexShader:`varying vec3 vd;void main(){vd=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 vd;uniform vec3 top,hor,glow,sunDir;uniform float glowAmt,sunLang,night;
+const skyU={top:{value:new T.Color('#8fb4d6')},zen:{value:new T.Color('#8fb4d6')},hor:{value:new T.Color('#f7c489')},sunDir:{value:new T.Vector3(.92,.14,.22)},glow:{value:new T.Color('#ffb36b')},glowAmt:{value:1.1},sunLang:{value:1},night:{value:0}};
+const skyDome=new T.Mesh(new T.SphereGeometry(980,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:skyU,vertexShader:`varying vec3 vd;void main(){vd=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 vd;uniform vec3 top,hor,glow,sunDir,zen;uniform float glowAmt,sunLang,night;
 void main(){
   vec3 d=normalize(vd);
   vec3 sd=normalize(sunDir);
   vec3 col=mix(hor,top,pow(max(d.y,0.),.55));
+  col=mix(col,zen,smoothstep(.10,.42,d.y)*sunLang);
   col=mix(col,hor*1.04+glow*.05,exp(-abs(d.y)*7.)*.6);
   float cs=clamp(dot(d,sd),-1.,1.);
   float s=max(cs,0.);
@@ -98,17 +99,32 @@ const rippleTex = (() => {
     return s / n;
   };
   const P = 6, CYC = 9, TAU = 6.28318;
+  const cl = (v, a, b) => Math.min(b, Math.max(a, v));
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const u = i / N, w = j / N;
       const drift = fbm(u, w, P, 3);
       const rot = 0.62 + (fbm(u + 0.31, w + 0.77, P, 2) - 0.5) * 1.25;
-      const cu = u * Math.cos(rot) + w * Math.sin(rot);
-      const ph = TAU * (cu * CYC + (drift - 0.5) * 1.9);
-      const crest = Math.pow(0.5 + 0.5 * Math.sin(ph), 1.7);
-      const fine1 = Math.sin(ph * 3.0 + drift * 9.0) * 0.10;
-      const fine2 = Math.sin(ph * 7.0 - drift * 15.0) * 0.05;
-      const patch = Math.min(1, Math.max(0, (fbm(u * 0.7 + 0.13, w * 0.7 + 0.61, P, 2) - 0.26) / 0.24));
+      // two ripple families at different wavelengths and headings; a slow mask
+      // decides which one owns the ground, so crests meet and split instead of
+      // running as one sheet
+      const mixB = cl((fbm(u * 0.55 + 0.71, w * 0.55 + 0.19, P, 2) - 0.40) / 0.22, 0, 1);
+      // warp the along-crest coordinate so the local wavelength compresses and
+      // stretches across the field instead of holding one even spacing
+      const warp = (fbm(u * 1.9 + 0.11, w * 1.9 + 0.53, P, 2) - 0.5) * 0.55;
+      const cuA = (u * Math.cos(rot) + w * Math.sin(rot)) * (1 + warp * 0.6) + warp;
+      const rotB = rot + 0.55;
+      const cuB = (u * Math.cos(rotB) + w * Math.sin(rotB)) * (1 - warp * 0.4);
+      const phA = TAU * (cuA * CYC + (drift - 0.5) * 1.9);
+      const phB = TAU * (cuB * CYC * 1.35 + (drift - 0.5) * 1.1);
+      // amplitude fades along each crest, so ridges emerge and die out
+      const ampA = 0.42 + 0.58 * fbm(u * 2.7 + 0.05, w * 2.7 + 0.44, P, 2);
+      const ampB = 0.30 + 0.70 * fbm(u * 3.1 + 0.62, w * 3.1 + 0.08, P, 2);
+      const crest = Math.pow(0.5 + 0.5 * Math.sin(phA), 1.7) * ampA * (1 - mixB)
+                  + Math.pow(0.5 + 0.5 * Math.sin(phB), 1.7) * ampB * mixB;
+      const fine1 = Math.sin(phA * 3.0 + drift * 9.0) * 0.10 * ampA;
+      const fine2 = Math.sin(phB * 7.0 - drift * 15.0) * 0.05 * ampB;
+      const patch = cl((fbm(u * 0.7 + 0.13, w * 0.7 + 0.61, P, 2) - 0.24) / 0.24, 0, 1);
       const grain = vn(u * 430, w * 430, 430) * 0.4 + vn(u * 220, w * 220, 220) * 0.35 + vn(u * 90, w * 90, 90) * 0.25;
       let val = 0.40 + patch * (0.52 * crest - 0.18 + fine1 + fine2) + (grain - 0.5) * 0.40 + (drift - 0.5) * 0.10;
       val = Math.max(0, Math.min(1, val));
@@ -123,7 +139,7 @@ const rippleTex = (() => {
   t.anisotropy = 8;
   return t;
 })();
-const sandMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rippleTex,bumpScale:4.1});sandMat.onBeforeCompile=sh=>{sh.uniforms.uSun=skyU.sunDir;sh.uniforms.uGl=skyU.glowAmt;sh.uniforms.uNew=skyU.sunLang;sh.uniforms.uPool={value:new T.Vector2(oasisC.x,oasisC.z)};sh.uniforms.uWaterY={value:waterY};sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;').replace('void main() {','varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','{vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 vd=normalize(vViewPosition);float nv=clamp(dot(normal,vd),0.,1.);float rim=pow(1.-nv,2.2)*smoothstep(-.05,.55,dot(normal,sv));float ld=smoothstep(-.12,.38,dot(normal,sv));outgoingLight*=mix(mix(.80,1.,ld),1.,uNew)*mix(1.,vec3(.96,.93,1.04).x,0.)*1.0;outgoingLight=mix(outgoingLight,outgoingLight*vec3(.93,.95,1.08),(1.-ld)*.6*(1.-uNew));outgoingLight+=vec3(1.,.6,.28)*rim*.26*clamp(uGl,0.,1.2)*(1.-smoothstep(40.,260.,length(vViewPosition))*.5)*(1.-uNew);float _wd=length(vWPos.xz-uPool);float _wh=vWPos.y-uWaterY;float _wet=clamp((1.0-smoothstep(0.05,0.85,_wh))*smoothstep(-0.60,0.02,_wh)*(1.0-smoothstep(6.0,17.0,_wd)),0.0,1.0);outgoingLight*=mix(1.0,0.52,_wet);outgoingLight=mix(outgoingLight,outgoingLight*vec3(.86,.87,.88),_wet);}\n#include <opaque_fragment>').replace('void main() {','uniform vec3 uSun;uniform float uGl,uNew;uniform vec2 uPool;uniform float uWaterY;varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>',T.ShaderChunk.bumpmap_pars_fragment.replace('uniform float bumpScale;','uniform float bumpScale;float bumpFade(){return 1.-smoothstep(12.,72.,length(vViewPosition));}').replace(/\bbumpScale\s*\*/g,'bumpScale*bumpFade()*'));};
+const sandMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rippleTex,bumpScale:4.1});sandMat.onBeforeCompile=sh=>{sh.uniforms.uSun=skyU.sunDir;sh.uniforms.uGl=skyU.glowAmt;sh.uniforms.uNew=skyU.sunLang;sh.uniforms.uPool={value:new T.Vector2(oasisC.x,oasisC.z)};sh.uniforms.uWaterY={value:waterY};sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;vSlope=normalize(objectNormal).y;').replace('void main() {','varying vec3 vWPos;varying float vSlope;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','{vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 vd=normalize(vViewPosition);float nv=clamp(dot(normal,vd),0.,1.);float rim=pow(1.-nv,2.2)*smoothstep(-.05,.55,dot(normal,sv));float ld=smoothstep(-.12,.38,dot(normal,sv));outgoingLight*=mix(mix(.80,1.,ld),1.,uNew)*mix(1.,vec3(.96,.93,1.04).x,0.)*1.0;outgoingLight=mix(outgoingLight,outgoingLight*vec3(.93,.95,1.08),(1.-ld)*(.6*(1.-uNew)+.30*uNew));outgoingLight+=vec3(1.,.6,.28)*rim*.26*clamp(uGl,0.,1.2)*(1.-smoothstep(40.,260.,length(vViewPosition))*.5)*(1.-uNew);float _wd=length(vWPos.xz-uPool);float _wh=vWPos.y-uWaterY;float _wet=clamp((1.0-smoothstep(0.05,0.85,_wh))*smoothstep(-0.60,0.02,_wh)*(1.0-smoothstep(6.0,17.0,_wd)),0.0,1.0);outgoingLight*=mix(1.0,0.52,_wet);outgoingLight=mix(outgoingLight,outgoingLight*vec3(.86,.87,.88),_wet);}\n#include <opaque_fragment>').replace('void main() {','uniform vec3 uSun;uniform float uGl,uNew;uniform vec2 uPool;uniform float uWaterY;varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>',T.ShaderChunk.bumpmap_pars_fragment.replace('uniform float bumpScale;','uniform float bumpScale;varying float vSlope;float bumpFade(){return (1.-smoothstep(12.,72.,length(vViewPosition)))*smoothstep(0.34,0.82,vSlope);}').replace(/\bbumpScale\s*\*/g,'bumpScale*bumpFade()*'));};
 const floor=new T.Mesh(geo,sandMat);floor.receiveShadow=true;scene.add(floor);
 const dummy=new T.Object3D(),v=(x,y,z)=>new T.Vector3(x,y,z),up=v(0,1,0);
 const batches={};function inst(key,geoI,color,max=3000){if(!batches[key]){const mesh=new T.InstancedMesh(geoI,mat(color,.92,!/^(rock|shrub)/.test(key)),max);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=true;
@@ -840,7 +856,7 @@ for(const s of[-1,1])agamaParts.push(
 const agamaMesh=new T.Mesh(mergeParts(agamaParts),creatureMat(.85,null,{rim:.08}));agamaMesh.castShadow=true;
 const agama=new T.Group();agama.add(agamaMesh);agama.position.set(agamaC.x,agamaC.y+.09,agamaC.z);agama.rotation.y=2.4;agama.userData.kind='agama';scene.add(agama);animals.push(agama);
 const chapters=[
-{title:'First light.<br><i>Long shadows.</i>',line:"The dunes hold the night's cold a little longer.",action:'Walk with the caravan',pos:v(-11,0,24),yaw:2.40,pitch:-.04,skyTop:'#8fb4d6',skyHor:'#f7c489',fog:.0030,ink:'#4a2f14',veil:['#3a240c30','#2a1a08e0','#22150af7'],sunLang:1,sun:v(.4951,.1392,-.8576),sunColor:'#ffc08a',sunI:7,hemiI:.6,hemiSky:'#9fc0e8',hemiGround:'#8a6142',glowAmt:1.4,exp:1.12,glow:'#ffb36b',kind:'caravan',wind:.5},
+{title:'First light.<br><i>Long shadows.</i>',line:"The dunes hold the night's cold a little longer.",action:'Walk with the caravan',pos:v(-11,0,24),yaw:2.40,pitch:-.04,skyTop:'#8fb4d6',skyHor:'#f7c489',skyZen:'#5586d6',fog:.0030,ink:'#4a2f14',veil:['#3a240c30','#2a1a08e0','#22150af7'],sunLang:1,sun:v(.4951,.1392,-.8576),sunColor:'#ffc08a',sunI:7,hemiI:.96,hemiSky:'#7aa5ee',hemiGround:'#3a3a40',glowAmt:1.4,exp:1.12,glow:'#ffb36b',kind:'caravan',wind:.5},
 {title:'The white<br><i>hour.</i>',line:'Light everywhere. Even shadows hide.',action:'Read the wind',pos:v(-2,0,34),yaw:Math.PI,pitch:.06,skyTop:'#d8e9ec',skyHor:'#fdf2da',fog:.0033,ink:'#4a2f14',veil:['#5a3c1440','#3a240cd8','#2a1a08ee'],sun:v(.1,.8,-.45),sunColor:'#fff4e0',sunI:3.4,hemiI:2.3,glowAmt:1.6,exp:1.45,glow:'#fff2d8',kind:'wind',wind:1.6},
 {title:'A ring<br><i>of green.</i>',line:'Deep water, rising where the land dips low.',action:'Watch for the sandfish',pos:v(40,0,20),yaw:.695,pitch:-.16,skyTop:'#9cc4e0',skyHor:'#f0e2ba',fog:.0020,ink:'#3f2c12',veil:['#2c2c1030','#22301cd8','#1a2410ee'],sun:v(-.6,.5,.3),sunColor:'#ffe6c0',sunI:2.4,hemiI:1.9,glowAmt:.7,exp:1.12,glow:'#ffc98a',kind:'sandfish',wind:.6},
 {title:'The river<br><i>of stars.</i>',line:'The cold returns. The sky fills.',action:'Meet the fennec',pos:v(-17,0,36),yaw:-.44,pitch:.18,skyTop:'#060b1c',skyHor:'#16233f',fog:.0009,ink:'#f3ead9',veil:['#04081440','#060a1ae0','#04060ef7'],sun:v(-.4,.72,-.5),sunColor:'#a8bcf0',sunI:1.3,hemiI:1.2,glowAmt:.5,exp:1.02,glow:'#5a76b8',kind:'fennec',wind:.3}];
@@ -873,7 +889,7 @@ $('#sound').setAttribute('aria-pressed',String(soundscape.on));$('#sound').setAt
 document.addEventListener('visibilitychange',()=>{last=performance.now();soundscape.handleVisibility();});
 window.__soundscape=soundscape;
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-const look=v(0,0,0),bg=new T.Color(),sunPos=v(0,0,0),skyTopC=new T.Color(),skyHorC=new T.Color(),sunColC=new T.Color(),glowC=new T.Color('#ffb36b');
+const look=v(0,0,0),bg=new T.Color(),sunPos=v(0,0,0),skyTopC=new T.Color(),zenC=new T.Color(),skyHorC=new T.Color(),sunColC=new T.Color(),glowC=new T.Color('#ffb36b');
 // Round 5: species-true behaviour cycles. Every pose is a pure function of
 // elapsed, so pause and reduced-motion still freeze everything deterministically.
 const smoothU=t=>t*t*(3-2*t);
@@ -892,8 +908,8 @@ focusV.set(ap.x,ap.y+lift,ap.z).sub(camera.position);targetYaw=Math.atan2(focusV
 if(frameKind){yaw=targetYaw;pitch=targetPitch;}}
 else camera.position.lerp(c.pos,1-Math.exp(-dt*4));if(!down&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&yawVel){targetYaw+=yawVel*dt;yawVel*=Math.exp(-3.6*dt);if(Math.abs(yawVel)<.002)yawVel=0}canvas.dataset.yaw=yaw.toFixed(3);if(matchMedia('(prefers-reduced-motion: reduce)').matches){yaw=targetYaw;pitch=targetPitch;}else{yaw+=(targetYaw-yaw)*(1-Math.exp(-dt*9));pitch+=(targetPitch-pitch)*(1-Math.exp(-dt*9));}look.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).add(camera.position);camera.lookAt(look);
 const k=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-dt*3);night+=((chapter===3?1:0)-night)*k;if(Math.abs((chapter===3?1:0)-night)<.001)night=chapter===3?1:0;
-skyTopC.set(c.skyTop);skyHorC.set(c.skyHor);sunColC.set(c.sunColor);
-skyU.top.value.lerp(skyTopC,k);skyU.hor.value.lerp(skyHorC,k);skyU.sunDir.value.lerp(c.sun,k).normalize();skyU.glowAmt.value+=(c.glowAmt-skyU.glowAmt.value)*k;skyU.glow.value.lerp(glowC.set(c.glow||'#ffb36b'),k);skyU.sunLang.value+=((c.sunLang||0)-skyU.sunLang.value)*k;skyU.night.value=night;
+skyTopC.set(c.skyTop);zenC.set(c.skyZen||c.skyTop);skyHorC.set(c.skyHor);sunColC.set(c.sunColor);
+skyU.top.value.lerp(skyTopC,k);skyU.zen.value.lerp(zenC,k);skyU.hor.value.lerp(skyHorC,k);skyU.sunDir.value.lerp(c.sun,k).normalize();skyU.glowAmt.value+=(c.glowAmt-skyU.glowAmt.value)*k;skyU.glow.value.lerp(glowC.set(c.glow||'#ffb36b'),k);skyU.sunLang.value+=((c.sunLang||0)-skyU.sunLang.value)*k;skyU.night.value=night;
 renderer.toneMappingExposure+=((c.exp||1.12)-renderer.toneMappingExposure)*k;
 scene.background.copy(skyU.hor.value);scene.fog.color.copy(skyU.hor.value);scene.fog.density+=(c.fog-scene.fog.density)*k;
 sunlight.color.lerp(sunColC,k);sunlight.intensity+=(c.sunI-sunlight.intensity)*k;hemi.intensity+=(c.hemiI-hemi.intensity)*k;hemi.color.set(c.hemiSky||'#ffe2c4').lerp(new T.Color('#6c89c2'),night);hemi.groundColor.set(c.hemiGround||'#7a5238').lerp(new T.Color('#18213f'),night);
