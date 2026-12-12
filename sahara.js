@@ -1,7 +1,4 @@
 import * as T from './three.module.min.js';
-import { GLTFLoader } from './addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from './addons/libs/meshopt_decoder.module.js';
-import { clone as skClone } from './addons/utils/SkeletonUtils.js';
 import { createSoundscape } from './soundscape/soundscape-engine.js';
 import soundProgram from './soundscape/soundscape-program.js';
 const $=s=>document.querySelector(s), canvas=$('#desert');
@@ -14,23 +11,6 @@ C.fog_fragment=C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb,
 let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});}catch(e){$('#fallback').style.display='block';throw e;}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-// Camera floor for the caravan animals. eb78's Camel reads as a living animal from
-// 5 m out; at 4 m the muzzle and the hooves read as geometry, at 3 m it is plainly a
-// game asset. Measured 12 Dec 2026 by rendering the model at 3,4,5,6,8,10,12,15 and
-// 20 m in this scene's backlight and in side light. The floor is set one metre inside
-// the measured edge on purpose: a floor set at the edge is a floor that a camera ease
-// or a viewport resize will cross. Re-shoot that series before changing this number.
-const CAMEL_MIN_DIST=6;
-// The caravan encounter view is anchored to the caravan CENTRE at a fixed world
-// bearing, not to the lead camel's heading. Heading-relative framing swept the
-// camera a full turn with the walk cycle, so for roughly a quarter of it a dune
-// sat between camera and animals and the button showed empty sand. A fixed
-// bearing on the sun's side keeps the four of them front-lit and in view at
-// every phase; because the camera no longer moves with the animals there is
-// nothing to snap between frames. Distance and height are the shipped ones.
-const CARAVAN_VIEW_BEARING=2.61;  // rad, world bearing from the caravan centre, sun side
-const CARAVAN_VIEW_DIST=24;       // m from the caravan centre
-const CARAVAN_VIEW_LIFT=9;        // m above the caravan centre's ground
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.12,1600);scene.background=new T.Color('#e9b98c');scene.fog=new T.FogExp2('#ecc39a',.0016);
 const hemi=new T.HemisphereLight(0xffe2c4,0x7a5238,1.7);scene.add(hemi);
 const sunlight=new T.DirectionalLight(0xffc08a,2.6);sunlight.castShadow=true;sunlight.shadow.mapSize.set(2048,2048);Object.assign(sunlight.shadow.camera,{left:-46,right:46,top:46,bottom:-46,near:1,far:500});sunlight.shadow.bias=-.00035;sunlight.shadow.normalBias=.06;sunlight.shadow.camera.updateProjectionMatrix();
@@ -159,23 +139,14 @@ const rippleTex = (() => {
   t.anisotropy = 8;
   return t;
 })();
-const sandMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rippleTex,bumpScale:2.0});sandMat.onBeforeCompile=sh=>{sh.uniforms.uSun=skyU.sunDir;sh.uniforms.uGl=skyU.glowAmt;sh.uniforms.uNew=skyU.sunLang;sh.uniforms.uPool={value:new T.Vector2(oasisC.x,oasisC.z)};sh.uniforms.uWaterY={value:waterY};sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;vSlope=normalize(objectNormal).y;').replace('void main() {','varying vec3 vWPos;varying float vSlope;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','{vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 vd=normalize(vViewPosition);float nv=clamp(dot(normal,vd),0.,1.);float rim=pow(1.-nv,2.2)*smoothstep(-.05,.55,dot(normal,sv));float ld=smoothstep(-.12,.38,dot(normal,sv));outgoingLight*=mix(mix(.80,1.,ld),1.,uNew)*mix(1.,vec3(.96,.93,1.04).x,0.)*1.0;outgoingLight=mix(outgoingLight,outgoingLight*vec3(.93,.95,1.08),(1.-ld)*(.6*(1.-uNew)+.30*uNew));outgoingLight+=vec3(1.,.6,.28)*rim*.26*clamp(uGl,0.,1.2)*(1.-smoothstep(40.,260.,length(vViewPosition))*.5)*(1.-uNew);float _wd=length(vWPos.xz-uPool);float _wh=vWPos.y-uWaterY;float _wet=clamp((1.0-smoothstep(0.05,0.85,_wh))*smoothstep(-0.60,0.02,_wh)*(1.0-smoothstep(6.0,17.0,_wd)),0.0,1.0);outgoingLight*=mix(1.0,0.52,_wet);outgoingLight=mix(outgoingLight,outgoingLight*vec3(.86,.87,.88),_wet);}\n#include <opaque_fragment>').replace('void main() {','uniform vec3 uSun;uniform float uGl,uNew;uniform vec2 uPool;uniform float uWaterY;varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>',T.ShaderChunk.bumpmap_pars_fragment.replace('uniform float bumpScale;','uniform float bumpScale;varying float vSlope;float bumpFade(){return (1.-smoothstep(12.,72.,length(vViewPosition)))*smoothstep(0.34,0.82,vSlope);}').replace(/\bbumpScale\s*\*/g,'bumpScale*bumpFade()*'));};
+const sandMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:rippleTex,bumpScale:4.1});sandMat.onBeforeCompile=sh=>{sh.uniforms.uSun=skyU.sunDir;sh.uniforms.uGl=skyU.glowAmt;sh.uniforms.uNew=skyU.sunLang;sh.uniforms.uPool={value:new T.Vector2(oasisC.x,oasisC.z)};sh.uniforms.uWaterY={value:waterY};sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;vSlope=normalize(objectNormal).y;').replace('void main() {','varying vec3 vWPos;varying float vSlope;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','{vec3 sv=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 vd=normalize(vViewPosition);float nv=clamp(dot(normal,vd),0.,1.);float rim=pow(1.-nv,2.2)*smoothstep(-.05,.55,dot(normal,sv));float ld=smoothstep(-.12,.38,dot(normal,sv));outgoingLight*=mix(mix(.80,1.,ld),1.,uNew)*mix(1.,vec3(.96,.93,1.04).x,0.)*1.0;outgoingLight=mix(outgoingLight,outgoingLight*vec3(.93,.95,1.08),(1.-ld)*(.6*(1.-uNew)+.30*uNew));outgoingLight+=vec3(1.,.6,.28)*rim*.26*clamp(uGl,0.,1.2)*(1.-smoothstep(40.,260.,length(vViewPosition))*.5)*(1.-uNew);float _wd=length(vWPos.xz-uPool);float _wh=vWPos.y-uWaterY;float _wet=clamp((1.0-smoothstep(0.05,0.85,_wh))*smoothstep(-0.60,0.02,_wh)*(1.0-smoothstep(6.0,17.0,_wd)),0.0,1.0);outgoingLight*=mix(1.0,0.52,_wet);outgoingLight=mix(outgoingLight,outgoingLight*vec3(.86,.87,.88),_wet);}\n#include <opaque_fragment>').replace('void main() {','uniform vec3 uSun;uniform float uGl,uNew;uniform vec2 uPool;uniform float uWaterY;varying vec3 vWPos;\nvoid main() {');sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>',T.ShaderChunk.bumpmap_pars_fragment.replace('uniform float bumpScale;','uniform float bumpScale;varying float vSlope;float bumpFade(){return (1.-smoothstep(12.,72.,length(vViewPosition)))*smoothstep(0.34,0.82,vSlope);}').replace(/\bbumpScale\s*\*/g,'bumpScale*bumpFade()*'));};
 const floor=new T.Mesh(geo,sandMat);floor.receiveShadow=true;scene.add(floor);
 const dummy=new T.Object3D(),v=(x,y,z)=>new T.Vector3(x,y,z),up=v(0,1,0);
-const batches={};function inst(key,geoI,color,max=3000){if(!batches[key]){const isRock=/^rock/.test(key);const mesh=new T.InstancedMesh(geoI,mat(isRock?'#ffffff':color,.92,!/^(rock|shrub)/.test(key)),max);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=true;
-if(isRock){const m=mesh.material;m.vertexColors=true;
- // Baked contact shading: a stone is darker where it meets the ground, so the
- // scatter stops reading as pale discs hovering over the sand. Per-instance
- // colour below supplies the variation; this supplies the anchor.
- if(!geoI.getAttribute('color')){const pos=geoI.getAttribute('position');const col=new Float32Array(pos.count*3);let mn=1e9,mx=-1e9;
-  for(let i=0;i<pos.count;i++){const y=pos.getY(i);if(y<mn)mn=y;if(y>mx)mx=y;}
-  const rng=(mx-mn)||1;for(let i=0;i<pos.count;i++){const t=(pos.getY(i)-mn)/rng;const k=.60+.40*t;col[i*3]=col[i*3+1]=col[i*3+2]=k;}
-  geoI.setAttribute('color',new T.BufferAttribute(col,3));}}
+const batches={};function inst(key,geoI,color,max=3000){if(!batches[key]){const mesh=new T.InstancedMesh(geoI,mat(color,.92,!/^(rock|shrub)/.test(key)),max);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=true;
 if(/^rock(2|3|Soft)?$/.test(key)){const m=mesh.material;m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
 sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}').replace('#include <color_fragment>','#include <color_fragment>\n{float st=.5+.5*sin(vOP.y*22.+n3(vOP*3.)*3.);float bd=n3(vec3(vOP.x*9.,vOP.y*55.,vOP.z*9.));float gr=n3(vOP*46.);float lo=n3(vOP*5.);diffuseColor.rgb*=.78+.22*st*(.6+.4*bd);diffuseColor.rgb*=.86+.28*gr;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,1.0,.86),lo);diffuseColor.rgb*=1.-.18*smoothstep(.55,.0,vOP.y+.15)*(1.-lo);}');};}
 scene.add(mesh);batches[key]=mesh;}return batches[key];}
-function stamp(key,geoI,color,p,s,rot){const b=inst(key,geoI,color);dummy.position.copy(p);dummy.scale.copy(s);dummy.quaternion.copy(rot||new T.Quaternion());dummy.updateMatrix();const _i=b.count++;b.setMatrixAt(_i,dummy.matrix);
- if(/^rock/.test(key)){const c=new T.Color(color);const r=((_i*97)%31)/31;c.multiplyScalar(.76+r*.36);b.setColorAt(_i,c);if(b.instanceColor)b.instanceColor.needsUpdate=true;}}
+function stamp(key,geoI,color,p,s,rot){const b=inst(key,geoI,color);dummy.position.copy(p);dummy.scale.copy(s);dummy.quaternion.copy(rot||new T.Quaternion());dummy.updateMatrix();b.setMatrixAt(b.count++,dummy.matrix);}
 // Scattered stone and dry shrubs on the regs between dunes.
 const makeRock=(seed,np,flat,mixF,brk)=>{let q=seed;const R=()=>{q=(q*16807)%2147483647;return q/2147483647;};
 const g0=new T.IcosahedronGeometry(1,5),p=g0.attributes.position;
@@ -658,49 +629,16 @@ const blanketParts=[{geo:paint(shell,(q,c)=>{c.copy(bcol);if(Math.abs(q.z)>.30)c
 {geo:new T.TorusGeometry(.60,.016,5,20),m:M4(-.48,1.52,0,1,.9,1,0,0,0),c:'#4a3018'},
 {geo:new T.CylinderGeometry(.06,.06,.44,7),m:M4(-.50,2.12,0,1,1,1,Math.PI/2,0,0),c:new T.Color(blanket).multiplyScalar(.7).getStyle()}];
 for(let k=0;k<7;k++){const bx=-.50-.33+k*.11;for(const s of[-1,1])blanketParts.push({geo:new T.ConeGeometry(.02,.075,4),m:M4(bx,1.14,s*.60,1,1,1,Math.PI),c:'#d9c49a'});}
-const blanketMesh=new T.Mesh(mergeParts(blanketParts),new T.MeshStandardMaterial({vertexColors:true,roughness:.93,side:T.DoubleSide,bumpMap:weaveTex(),bumpScale:.45}));blanketMesh.castShadow=true;blanketMesh.userData.isBlanket=true;g.add(blanketMesh);
+const blanketMesh=new T.Mesh(mergeParts(blanketParts),new T.MeshStandardMaterial({vertexColors:true,roughness:.93,side:T.DoubleSide,bumpMap:weaveTex(),bumpScale:.45}));blanketMesh.castShadow=true;g.add(blanketMesh);
 g.scale.setScalar(.9);g.userData.kind='caravan';g.userData.legs=legs;g.userData.feet=legs.map(l=>l.foot);g.userData.head=headG;g.userData.tail=tailG;return g;}
 const camelMatGlobal=creatureMat(.9,furTex('#7a5636',.16,2600));
 const camels=[];const blankets=['#33406b','#8a3a2e','#a5762c','#ab9a7d'];
 for(let i=0;i<4;i++){const c=makeCamel(blankets[i]);c.scale.multiplyScalar(range(1.0,1.15));scene.add(c);camels.push(c);animals.push(c);}
-// --- caravan animals -------------------------------------------------------
-// Camel by eb78 (https://sketchfab.com/E.A.Cornell), CC BY 4.0, via AiZity.
-// 25,913 triangles, 109-joint skinned rig, Idle_01 / Idle_02 / WalkCycle.
-// The procedural camel stays on screen until the GLB arrives, so a slow
-// connection sees a caravan rather than an empty road; it is swapped out
-// group by group as soon as the rig is ready.
-const camelMixers=[];
-const camelLoader=new GLTFLoader();camelLoader.setMeshoptDecoder(MeshoptDecoder);camelLoader.load('./models/camel-eb78.glb',gltf=>{
-  const src=gltf.scene;
-  src.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
-  const srcClip=gltf.animations.find(a=>/walk/i.test(a.name))||gltf.animations[0];
-  // The clip carries position tracks on the armature itself, which lift the whole animal
-  // off the sand at parts of the cycle. Bones keep their rotations; root translation goes.
-  const clip=srcClip?srcClip.clone():null;if(clip)clip.tracks=clip.tracks.filter(t=>!/\.position$/.test(t.name));
-  const bb=new T.Box3().setFromObject(src),sz=new T.Vector3();bb.getSize(sz);
-  const k=2.05/sz.y;
-  for(let i=0;i<camels.length;i++){
-    const g=camels[i];
-    while(g.children.length)g.remove(g.children[0]);
-    const m=skClone(src);
-    m.scale.setScalar(k*(.94+i*.035));
-    m.rotation.y=Math.PI/2;            // the rig faces +Z; the caravan walks along +X
-    m.position.y=-bb.min.y*k*(.94+i*.035);   // rig origin sits above the hooves: drop it onto the sand
-    g.add(m);
-    const head=new T.Object3D();head.position.set(.98*k*2.05/2.2,1.62*k*2.05/2.2,0);
-    const tail=new T.Object3D();tail.position.set(-1.02*k*2.05/2.2,1.35*k*2.05/2.2,0);
-    g.add(head);g.add(tail);
-    g.userData.head=head;g.userData.tail=tail;g.userData.legs=null;g.userData.feet=[];
-    if(clip){const mx=new T.AnimationMixer(m);const act=mx.clipAction(clip);act.play();act.time=i*.35;mx.setTime(i*.35);camelMixers.push(mx);}
-  }
-  for(const c of contacts){if(c.foot){c.m.visible=false;c.foot=null;}}
-},undefined,()=>{});
-
 const contactTex=radTex(1,.30),contactGeo=new T.PlaneGeometry(1,1);contactGeo.rotateX(-Math.PI/2);
 const contacts=[];
 for(const g of camels){
   for(let f=0;f<4;f++){const m=new T.Mesh(contactGeo,new T.MeshBasicMaterial({color:0x241708,transparent:true,opacity:.5,depthWrite:false,alphaMap:contactTex}));m.renderOrder=2;m.userData.s=.40;scene.add(m);contacts.push({m,g,foot:g.userData.feet[f]});}
-  const bm=new T.Mesh(contactGeo,new T.MeshBasicMaterial({color:0x241708,transparent:true,opacity:.26,depthWrite:false,alphaMap:contactTex,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));bm.renderOrder=2;bm.userData.s=1.0;scene.add(bm);contacts.push({m:bm,g,foot:null});
+  const bm=new T.Mesh(contactGeo,new T.MeshBasicMaterial({color:0x241708,transparent:true,opacity:.26,depthWrite:false,alphaMap:contactTex}));bm.renderOrder=2;bm.userData.s=1.0;scene.add(bm);contacts.push({m:bm,g,foot:null});
 }
 const _up=new T.Vector3(0,1,0),_n=new T.Vector3(),_fp=new T.Vector3(),_gy=meshHeight;
 function contactAt(m,x,z,near){const e=.7;const hx=(_gy(x+e,z)-_gy(x-e,z))/(2*e),hz=(_gy(x,z+e)-_gy(x,z-e))/(2*e);_n.set(-hx,1,-hz).normalize();m.quaternion.setFromUnitVectors(_up,_n);m.position.set(x,_gy(x,z)+.035,z);}
@@ -932,7 +870,7 @@ for(const s of[-1,1])agamaParts.push(
 const agamaMesh=new T.Mesh(mergeParts(agamaParts),creatureMat(.85,null,{rim:.08}));agamaMesh.castShadow=true;
 const agama=new T.Group();agama.add(agamaMesh);agama.position.set(agamaC.x,agamaC.y+.09,agamaC.z);agama.rotation.y=2.4;agama.userData.kind='agama';scene.add(agama);animals.push(agama);
 const chapters=[
-{title:'First light.<br><i>Long shadows.</i>',line:"The dunes hold the night's cold a little longer.",action:'Walk with the caravan',pos:v(-11,0,24),yaw:2.40,pitch:-.04,skyTop:'#8fb4d6',skyHor:'#f7c489',skyZen:'#5586d6',fog:.0030,ink:'#4a2f14',veil:['#3a240c30','#2a1a08e0','#22150af7'],sunLang:1,sun:v(.4951,.1392,-.8576),sunColor:'#ffc08a',sunI:7,hemiI:1.6,hemiSky:'#8fb2e0',hemiGround:'#c9a276',glowAmt:1.4,exp:1.12,glow:'#ffb36b',kind:'caravan',wind:.5},
+{title:'First light.<br><i>Long shadows.</i>',line:"The dunes hold the night's cold a little longer.",action:'Walk with the caravan',pos:v(-11,0,24),yaw:2.40,pitch:-.04,skyTop:'#8fb4d6',skyHor:'#f7c489',skyZen:'#5586d6',fog:.0030,ink:'#4a2f14',veil:['#3a240c30','#2a1a08e0','#22150af7'],sunLang:1,sun:v(.4951,.1392,-.8576),sunColor:'#ffc08a',sunI:7,hemiI:.96,hemiSky:'#7aa5ee',hemiGround:'#3a3a40',glowAmt:1.4,exp:1.12,glow:'#ffb36b',kind:'caravan',wind:.5},
 {title:'The white<br><i>hour.</i>',line:'Light everywhere. Even shadows hide.',action:'Read the wind',pos:v(-2,0,34),yaw:Math.PI,pitch:.06,skyTop:'#d8e9ec',skyHor:'#fdf2da',fog:.0033,ink:'#4a2f14',veil:['#5a3c1440','#3a240cd8','#2a1a08ee'],sun:v(.1,.8,-.45),sunColor:'#fff4e0',sunI:3.4,hemiI:2.3,glowAmt:1.6,exp:1.45,glow:'#fff2d8',kind:'wind',wind:1.6},
 {title:'A ring<br><i>of green.</i>',line:'Deep water, rising where the land dips low.',action:'Watch for the sandfish',pos:v(40,0,20),yaw:.695,pitch:-.16,skyTop:'#9cc4e0',skyHor:'#f0e2ba',fog:.0020,ink:'#3f2c12',veil:['#2c2c1030','#22301cd8','#1a2410ee'],sun:v(-.6,.5,.3),sunColor:'#ffe6c0',sunI:2.4,hemiI:1.9,glowAmt:.7,exp:1.12,glow:'#ffc98a',kind:'sandfish',wind:.6},
 {title:'The river<br><i>of stars.</i>',line:'The cold returns. The sky fills.',action:'Meet the fennec',pos:v(-17,0,36),yaw:-.44,pitch:.18,skyTop:'#060b1c',skyHor:'#16233f',fog:.0009,ink:'#f3ead9',veil:['#04081440','#060a1ae0','#04060ef7'],sun:v(-.4,.72,-.5),sunColor:'#a8bcf0',sunI:1.3,hemiI:1.2,glowAmt:.5,exp:1.02,glow:'#5a76b8',kind:'fennec',wind:.3}];
@@ -978,9 +916,7 @@ const watching=frameKind||(encountered?focusKind:null);
 const watchAnimal=watching==='caravan'||watching==='camel'?camels[1]:watching==='sandfish'?skink:watching==='fennec'?fennec:watching==='dove'?perchedDoves[0]:watching==='viper'?viper:watching==='sandgrouse'?grouse[0]:watching==='scarab'?scarab:watching==='agama'?agama:null;
 if(watchAnimal){const ap=watchAnimal.position,FL={fennec:.55,sandfish:.3,dove:.2,caravan:-1.0,camel:-1.0,viper:.12,sandgrouse:.18,scarab:.06,agama:.15},FD={caravan:32,camel:32,fennec:3.4,sandfish:2.4,dove:1.9,viper:1.3,sandgrouse:1.6,scarab:.9,agama:1.3},FO={dove:.3,caravan:.5,camel:.5,viper:.8,sandgrouse:.5,scarab:1.0,agama:.6},lift=FL[watching]??.5,dist=FD[watching]??3,ry=watchAnimal.rotation.y;
 const orbit=FO[watching]??2.5;
-const caravanView=watching==='caravan'||watching==='camel';
-if(caravanView)focusV.set(caraC.x+Math.sin(CARAVAN_VIEW_BEARING)*CARAVAN_VIEW_DIST,meshHeight(caraC.x,caraC.z)+CARAVAN_VIEW_LIFT,caraC.z+Math.cos(CARAVAN_VIEW_BEARING)*CARAVAN_VIEW_DIST);
-else focusV.set(ap.x+Math.sin(ry+orbit)*dist,ap.y+lift+dist*.28,ap.z+Math.cos(ry+orbit)*dist);
+focusV.set(ap.x+Math.sin(ry+orbit)*dist,ap.y+lift+dist*.28,ap.z+Math.cos(ry+orbit)*dist);
 if(frameKind||matchMedia('(prefers-reduced-motion: reduce)').matches)camera.position.copy(focusV);else camera.position.lerp(focusV,1-Math.exp(-dt*4));
 focusV.set(ap.x,ap.y+lift,ap.z).sub(camera.position);targetYaw=Math.atan2(focusV.x,focusV.z);targetPitch=Math.atan2(focusV.y,Math.hypot(focusV.x,focusV.z));
 if(frameKind){yaw=targetYaw;pitch=targetPitch;}}
@@ -1002,21 +938,14 @@ for(let i=0;i<camels.length;i++){const a=elapsed*.03+i*.32,x=caraC.x+Math.sin(a)
 g.position.set(x,meshHeight(x,z),z);g.rotation.y=a+Math.PI;
 const ph=elapsed*2.1+i*1.7;
 g.position.y+=Math.abs(Math.sin(ph))*.045;g.rotation.z=Math.sin(ph)*.035;
-const lgs=g.userData.legs;if(lgs){for(let l=0;l<4;l++){const side=l%2===0?1:-1;const lp=ph+(side>0?0:Math.PI)+(l<2?0:.18);
+const lgs=g.userData.legs;for(let l=0;l<4;l++){const side=l%2===0?1:-1;const lp=ph+(side>0?0:Math.PI)+(l<2?0:.18);
 lgs[l].legG.rotation.x=Math.sin(lp)*.30;lgs[l].kneeG.rotation.x=-.62*Math.max(0,Math.sin(lp-.8));}
 g.userData.head.rotation.z=-.45+Math.sin(ph+.6)*.05;g.userData.head.rotation.y=Math.sin(elapsed*.21+i*2.1)*.06;
 g.userData.tail.rotation.x=Math.sin(elapsed*.9+i*2)*.28;g.userData.tail.rotation.z=Math.sin(elapsed*.53+i)*.12;}
-else g.position.y+=Math.abs(Math.sin(ph))*.0;}
-for(const mx of camelMixers)mx.update(dt);
-// 6 m camera floor, enforced after the camera has been placed and aimed.
-// Only the caravan animals are clamped: they are the sourced asset with a measured
-// close-range limit. The procedural animals are unaffected.
-for(const g of camels){const dx=camera.position.x-g.position.x,dz=camera.position.z-g.position.z,dh=Math.hypot(dx,dz);
-  if(dh<CAMEL_MIN_DIST){if(dh<1e-3){camera.position.x+=CAMEL_MIN_DIST;}else{const f=CAMEL_MIN_DIST/dh;camera.position.x=g.position.x+dx*f;camera.position.z=g.position.z+dz*f;}}}
 for(const c of contacts){const g=c.g;
   if(c.foot){c.foot.getWorldPosition(_fp);const gy=_gy(_fp.x,_fp.z);const h=Math.max(0,_fp.y-gy);const k=Math.max(0,1-h*2.6);
     contactAt(c.m,_fp.x,_fp.z);const sc=c.m.userData.s*(.62+.5*k);c.m.scale.set(sc,1,sc);c.m.userData.o=.52*k;}
-  else{contactAt(c.m,g.position.x,g.position.z);c.m.position.y+=.05;c.m.scale.set(3.10*c.m.userData.s,1,1.75*c.m.userData.s);c.m.userData.o=.42;}
+  else{contactAt(c.m,g.position.x,g.position.z);c.m.scale.set(1.9*c.m.userData.s,1,1.05*c.m.userData.s);c.m.userData.o=.24;}
   const d=camera.position.distanceTo(c.m.position);
   c.m.visible=d<58;
   c.m.material.opacity=c.m.userData.o*Math.max(0,Math.min(1,(58-d)/26));}
@@ -1143,31 +1072,4 @@ stamp('rockgrav',geo,tones[Math.floor(rnd()*tones.length)],new T.Vector3(x,dune(
 {const geo=new T.IcosahedronGeometry(1,0);let q=13;const rnd=()=>{q=(q*16807)%2147483647;return q/2147483647;};
 for(let i=0;i<2900;i++){const u=(rnd()*2-1)*38,w=(rnd()+rnd()-1)*7;const ea=u/38,fd=ea<.3?1:Math.max(0,1-(ea-.3)/.7);if(rnd()>.25+.75*fd*fd)continue;const a=-2.5*0+0;const ww=w+4*Math.sin(u*.09);const x0=38+u*.675+ww*.737,z0=-30-u*.737+ww*.675;
 const k=(.07+Math.pow(rnd(),3)*.12)*(.55+.45*fd);
-stamp('rockwadi',geo,rnd()<.5?'#ab9478':'#98805f',new T.Vector3(x0,dune(x0,z0)+k*.25,z0),new T.Vector3(k*(1+rnd()),k*.6,k*(1+rnd())),new T.Quaternion().setFromEuler(new T.Euler(0,rnd()*6.28,0)));}}
-
-
-// Draped blanket for the sourced caravan camel. The procedural blanket is a shell
-// built for the old box body, so on the eb78 hump it reads as a flat slab. This
-// one is generated against the measured back line of the eb78 torso (sampled from
-// the mesh itself, y 1.91 at x -0.9 rising to 2.59 at x -0.2, back down to 2.50
-// at x 0.3) and falls away across the flanks, so it follows the hump instead of
-// cutting through it.
-const HUMP=[[-0.9,1.91],[-0.8,1.96],[-0.7,2.08],[-0.6,2.19],[-0.5,2.32],[-0.4,2.49],[-0.3,2.53],[-0.2,2.59],[-0.1,2.59],[0,2.55],[0.1,2.54],[0.2,2.53],[0.3,2.50]];
-const humpTop=x=>{if(x<=HUMP[0][0])return HUMP[0][1];const L=HUMP.length;if(x>=HUMP[L-1][0])return HUMP[L-1][1];
-  for(let i=1;i<L;i++){if(x<=HUMP[i][0]){const a=HUMP[i-1][0],ya=HUMP[i-1][1],b=HUMP[i][0],yb=HUMP[i][1];return ya+(yb-ya)*(x-a)/(b-a);}}return 2.5;};
-function makeDrape(col){
-  const nx=20,nz=12,X0=-0.95,X1=0.30,W=0.58,DROP=0.58;
-  const pos=[],colr=[],idx=[];const c0=new T.Color(col).lerp(new T.Color('#7a6448'),.55),hi=new T.Color('#cdbb96');
-  for(let i=0;i<=nx;i++){const u=i/nx,x=X0+(X1-X0)*u,top=humpTop(x)+0.03;
-    for(let j=0;j<=nz;j++){const v=j/nz,z=(v-0.5)*2*W,f=Math.abs(z)/W;
-      const y=top-DROP*f*f-0.06*Math.sin(Math.PI*u)*f;
-      pos.push(x,y,z);
-      const stripe=Math.floor((x+1)*9)%3;const c=c0.clone();
-      if(stripe===0)c.multiplyScalar(.88);else if(stripe===1)c.lerp(hi,.12);
-      if(f>0.85)c.multiplyScalar(.86);
-      colr.push(c.r,c.g,c.b);}}
-  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const a=i*(nz+1)+j,b=a+nz+1;idx.push(a,a+1,b,a+1,b+1,b);}
-  const g2=new T.BufferGeometry();g2.setAttribute('position',new T.Float32BufferAttribute(pos,3));g2.setAttribute('color',new T.Float32BufferAttribute(colr,3));g2.setIndex(idx);g2.computeVertexNormals();
-  const m=new T.Mesh(g2,new T.MeshStandardMaterial({vertexColors:true,roughness:.93,side:T.DoubleSide}));m.castShadow=true;m.receiveShadow=false;/* the cloth sits 3 cm off the hump: receiving shadows on a two-sided sheet at that distance self-shadows into a hard black band */m.userData.isDrape=true;return m;
-}
-for(let i=0;i<4;i++){const g=camels[i];g.traverse(o=>{if(o.userData.isBlanket)o.visible=false;});}
+stamp('rockwadi',geo,rnd()<.5?'#c2b196':'#ad9b80',new T.Vector3(x0,dune(x0,z0)+k*.25,z0),new T.Vector3(k*(1+rnd()),k*.6,k*(1+rnd())),new T.Quaternion().setFromEuler(new T.Euler(0,rnd()*6.28,0)));}}
