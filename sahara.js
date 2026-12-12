@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit. Source: src/. Rebuild: node build.mjs
-// inputs: c549d02e5c8c01529468edce49e9d5f1f545402ec4748fdc01d7d13f147df745
+// inputs: dd0d18282fd8b90db7cc5714f3d860d6f50c9ce4b34a057716a5c4a5ad6e7596
 // src/three.module.min.js
 var t = "170";
 var c = 2;
